@@ -1,20 +1,19 @@
-// Roby's Chocolate Cake Stories. Source enhancement; delegates to existing cart/media actions.
+// Roby's Almond Tart swipe story; four static states, no video.
 import { createFeedEngagement } from "./menu-feed-engagement.js";
 import { feedShareUrl } from "./menu-feed-navigation.js";
-const PRODUCT_ID = "desserts:chocolate-cake";
+const PRODUCT_ID = "desserts:almond-tart";
 const COPY = {
-  tr: { open:"3 karede lezzet", previous:"Önceki kare", next:"Sonraki kare", close:"Kapat", title:"Çikolatalı Pasta", hint:"Sola kaydır", alt:["Çikolatalı pasta","Kaşık pastaya yaklaşıyor","İster misin?"] },
-  en: { open:"3-frame taste story", previous:"Previous frame", next:"Next frame", close:"Close", title:"Chocolate Cake", hint:"Swipe left", alt:["Whole chocolate cake","Spoon approaching cake","Want some?"] },
-  ru: { open:"История в 3 кадрах", previous:"Предыдущий кадр", next:"Следующий кадр", close:"Закрыть", title:"Шоколадный торт", hint:"Смахни влево", alt:["Целый шоколадный торт","Ложка приближается","Хочешь?"] }
+  tr: { open:"4 kare", previous:"Önceki", next:"Sonraki", close:"Kapat", title:"Bademli Turta", hint:"Kaydır", alt:["Bademli tart","Kaşık","Lokma","İster misin?"] },
+  en: { open:"4-frame story", previous:"Previous", next:"Next", close:"Close", title:"Almond Tart", hint:"Swipe", alt:["Almond tart","Spoon","Bite","Want some?"] },
+  ru: { open:"4 кадра", previous:"Назад", next:"Далее", close:"Закрыть", title:"Миндальный тарт", hint:"Смахни", alt:["Миндальный тарт","Ложка","Кусочек","Хочешь?"] }
 };
 const $ = (selector, root=document) => root.querySelector(selector);
-const ASSETS = new URL("./products/stories/chocolate-cake/", import.meta.url);
+const STORY_IMAGE = new URL("./products/menu-v1/desserts--almond-tart.webp", import.meta.url).href;
 const language = () => {
   const active = $(".feed-languages [data-lang][aria-pressed='true']") || $(".lang-button.active");
   const value = (active?.dataset.lang || active?.textContent || document.documentElement.lang || "tr").trim().toLowerCase();
   return Object.hasOwn(COPY, value) ? value : "tr";
 };
-const paths = locale => ["01.jpg", "02.jpg", "03-" + locale + ".jpg"].map(name => new URL(name, ASSETS).href);
 const copy = () => COPY[language()];
 const ACTIONS = {
   tr:{buy:"Tatmak istiyorum",like:"Beğen",unlike:"Beğeniyi kaldır",share:"Paylaş",copy:"Bağlantıyı kopyala",copied:"Bağlantı kopyalandı",link:"Ürün bağlantısı"},
@@ -84,7 +83,7 @@ document.addEventListener("click",e=>{if(e.target.closest("#menu-checkout-trigge
 function exposure(img,index,seen,view){
   if(document.hidden||!img.isConnected||!img.complete||!img.naturalWidth)return;
   if(!seen.impression){seen.impression=true;count("story_impression",view);}
-  if(index===2&&!seen.completed){seen.completed=true;count("story_completed",view);}
+  if(index===3&&!seen.completed){seen.completed=true;count("story_completed",view);}
 }
 function decodedExposure(img,index,seen,view,isVisible){
   const src=img.src;
@@ -95,17 +94,17 @@ const dots = () => {
   const node = document.createElement("div");
   node.className = "dessert-story-dots";
   node.setAttribute("aria-hidden", "true");
-  for (let i=0;i<3;i++) node.append(document.createElement("i"));
+  for (let i=0;i<4;i++) node.append(document.createElement("i"));
   return node;
 };
 function controller(img, progress, afterChange=()=>{}) {
   let index=0, origin=null;
   function show(next,via) {
     const previous=index;
-    index=Math.max(0,Math.min(2,next));
+    index=Math.max(0,Math.min(3,next));
     const lang=language();
     img.alt=COPY[lang].alt[index];
-    img.src=paths(lang)[index];
+    img.src=STORY_IMAGE;
     progress.querySelectorAll("i").forEach((item,n) => item.classList.toggle("active",n===index));
     afterChange(index,previous,via);
     return index;
@@ -167,7 +166,7 @@ function localizeActions(){
   link.setAttribute("aria-label",words().link);copyLink.textContent=words().copy;syncLike();
 }
 like.addEventListener("click",()=>{
-  if(!modal.open||modalSlide.index!==2)return;
+  if(!modal.open||modalSlide.index!==3)return;
   engagement.sync();
   const next=!engagement.hasLiked(PRODUCT_ID);
   engagement.setLiked(PRODUCT_ID,next);if(next)count("story_like");
@@ -175,13 +174,13 @@ like.addEventListener("click",()=>{
 window.addEventListener("storage",e=>{if(modal.open)engagement.sync(e.key);});
 function shareFallback(url){link.value=url;fallback.hidden=false;shareStatus.textContent="";link.focus();link.select();}
 share.addEventListener("click",async()=>{
-  if(!modal.open||modalSlide.index!==2||share.disabled)return;
+  if(!modal.open||modalSlide.index!==3||share.disabled)return;
   const url=feedShareUrl(location.href,PRODUCT_ID,language());
   count("story_share");share.disabled=true;
   try{
     if(typeof navigator.share==="function"){
       try{await navigator.share({title:copy().title+" · Roby's Coffee House",url});}
-      catch(e){if(e?.name!=="AbortError"&&modal.open&&modalSlide.index===2)shareFallback(url);}
+      catch(e){if(e?.name!=="AbortError"&&modal.open&&modalSlide.index===3)shareFallback(url);}
     }else shareFallback(url);
   }finally{share.disabled=false;}
 });
@@ -191,7 +190,7 @@ copyLink.addEventListener("click",async()=>{
 });
 buy.addEventListener("click",()=>{
   const media=modalRow&&$(".full-menu-item-media",modalRow);
-  if(!modal.open||modalSlide.index!==2||!media||media.disabled||!media.isConnected)return;
+  if(!modal.open||modalSlide.index!==3||!media||media.disabled||!media.isConnected)return;
   count("story_buy_intent");modalPurchase=modalRow;
   modal._returnFocus=null;modal.close();
   delegatingModal=true;try{media.click();}finally{delegatingModal=false;}
@@ -210,8 +209,8 @@ $(".dessert-story-progress",modal).append(modalProgress);
 const before=$(".dessert-story-prev",modal), after=$(".dessert-story-next",modal), close=$(".dessert-story-close",modal);
 const stage=$(".dessert-story-image",modal);
 const modalSlide=controller($("img",stage),modalProgress,(i,previous,via)=>{
-  before.disabled=i===0;after.disabled=i===2;finale.hidden=i!==2;
-  if(i!==2){fallback.hidden=true;shareStatus.textContent="";}
+  before.disabled=i===0;after.disabled=i===3;finale.hidden=i!==3;
+  if(i!==3){fallback.hidden=true;shareStatus.textContent="";}
   if(modal.open&&i!==previous&&via){count(via==="swipe"?"story_swipe":"story_advance");}
   decodedExposure(frameImage,i,modalSeen,mode(),()=>modal.open&&modalSlide.index===i);
 });
@@ -261,7 +260,7 @@ function injectFeed(card){
     target.after(purchase);card.dataset.dessertBuy="true";
     cta.textContent=words().buy;
     cta.addEventListener("click",()=>{
-      if(slider.index!==2||original.disabled||!original.isConnected)return;
+      if(slider.index!==3||original.disabled||!original.isConnected)return;
       count("story_buy_intent","feed");armPurchase(card);original.click();
     });
     const sync=()=>{cta.disabled=original.disabled;};
@@ -282,13 +281,13 @@ function injectFeed(card){
     });
   }
   const slider=controller(image,progress,(i,previous,via)=>{
-    card.dataset.dessertFrame=String(i+1);next.hidden=i===2;hint.hidden=i===2;hint.textContent=copy().hint;backdrop.src=image.src;
-    purchase.hidden=i!==2||!original;cta.textContent=words().buy;
+    card.dataset.dessertFrame=String(i+1);next.hidden=i===3;hint.hidden=i===3;hint.textContent=copy().hint;backdrop.src=image.src;
+    purchase.hidden=i!==3||!original;cta.textContent=words().buy;
     if(i!==previous&&via){
       if(!seen.impression){seen.impression=true;count("story_impression","feed");}
       count(via==="swipe"?"story_swipe":"story_advance","feed");
     }
-    if(i===2&&via)revealPurchase();
+    if(i===3&&via)revealPurchase();
     decodedExposure(image,i,seen,"feed",visible);
   });
   const viewObserver=new IntersectionObserver(()=>{
@@ -297,9 +296,9 @@ function injectFeed(card){
   },{threshold:[0,.25,.5,1]});
   viewObserver.observe(layer);
   $(".feed-like",card)?.addEventListener("click",()=>{
-    if(slider.index===2&&$(".feed-like",card)?.getAttribute("aria-pressed")==="true")count("story_like","feed");
+    if(slider.index===3&&$(".feed-like",card)?.getAttribute("aria-pressed")==="true")count("story_like","feed");
   });
-  $(".feed-share",card)?.addEventListener("click",()=>{if(slider.index===2)count("story_share","feed");});
+  $(".feed-share",card)?.addEventListener("click",()=>{if(slider.index===3)count("story_share","feed");});
   layer.addEventListener("pointerdown",slider.start);
   layer.addEventListener("pointerup",slider.end);
   layer.addEventListener("pointercancel",slider.cancel);

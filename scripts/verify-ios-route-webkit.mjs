@@ -105,13 +105,13 @@ async function verifyPage(pathname) {
       ? [menuStylesUrl, storyStylesUrl] : [menuStylesUrl];
     assert.deepEqual(loadedStylesheetHrefs, initialStyles,
       "menu may load only the reviewed bundle and the optional on-visible story CSS");
-    const chocolateCake = page.locator('.full-menu-item[data-product-id="desserts:chocolate-cake"]');
-    await chocolateCake.scrollIntoViewIfNeeded();
+    const almondTart = page.locator('.full-menu-item[data-product-id="desserts:almond-tart"]');
+    await almondTart.scrollIntoViewIfNeeded();
     await page.locator('.dessert-story-open').waitFor({state:"visible",timeout:12000});
     assert.deepEqual(await page.locator('link[rel="stylesheet"]').evaluateAll(
       links => links.map(link => link.getAttribute("href"))
     ), [menuStylesUrl, storyStylesUrl],
-      "visible cake must load the optional stylesheet after intersection");
+      "visible tart must load the optional stylesheet after intersection");
     assert.equal(await page.locator('link[rel="stylesheet"][href^="'+MENU_STYLESHEET_FILE+'"]').count(), 1,
       "menu must retain exactly one blocking reviewed bundle");
     const delivered = await page.request.get(new URL(menuStylesUrl, localUrl).href);

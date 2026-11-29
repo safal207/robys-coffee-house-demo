@@ -238,8 +238,8 @@ try {
   // DES-001: real generated menu, not the dessert fixture. Native sharing is
   // exercised at its API boundary; no message or payment leaves the test.
   if (engine === "chromium") {
-    const id = "desserts:chocolate-cake", cake = catalog.find(p => p.id === id);
-    assert.ok(cake);
+    const id = "desserts:almond-tart", tart = catalog.find(p => p.id === id);
+    assert.ok(tart);
     const alt = { tr: "İster misin?", ru: "Хочешь?", en: "Want some?" };
     const center = locator => locator.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
     const frameReady = (page, selector, suffix) => page.waitForFunction(({selector,suffix}) => {
@@ -282,7 +282,7 @@ try {
         await center(card.locator(".feed-photo"));
         const story=card.locator(".dessert-story-feed"); await story.waitFor();
         const frameSelector='.feed-card[data-product-id="'+id+'"] .dessert-story-frame';
-        await frameReady(page,frameSelector,"/01.jpg");
+        await frameReady(page,frameSelector,"/desserts--almond-tart.webp");
         assert.equal(await card.locator(".dessert-story-feed-buy").isVisible(),false);
         assert.deepEqual((await storedOrder(page)).lines,[]);
         for (const name of [".feed-like",".feed-share"]) {
@@ -293,13 +293,13 @@ try {
           }),"DES-001: social hit target "+name);
         }
         await center(story); await touchSwipe(page,story,-85,0);
-        await frameReady(page,frameSelector,"/02.jpg");
+        await page.waitForFunction(id=>document.querySelector('.feed-card[data-product-id="'+id+'"][data-dessert-frame="2"] .dessert-story-feed'),id);
         const y=await page.evaluate(()=>scrollY);
         await touchSwipe(page,story,0,-100);
         await page.waitForFunction(y=>Math.abs(scrollY-y)>15,y);
-        assert.match(await card.locator(".dessert-story-frame").getAttribute("src"),/02\.jpg$/);
+        assert.equal(await card.getAttribute("data-dessert-frame"),"2");
         await center(story); await touchSwipe(page,story,-85,0);
-        await frameReady(page,frameSelector,"/03-"+language+".jpg");
+        await page.waitForFunction(id=>document.querySelector('.feed-card[data-product-id="'+id+'"][data-dessert-frame="3"] .dessert-story-feed'),id); await center(story); await touchSwipe(page,story,-85,0); await page.waitForFunction(id=>document.querySelector('.feed-card[data-product-id="'+id+'"][data-dessert-frame="4"] .dessert-story-feed'),id);
         assert.equal(await card.locator(".dessert-story-frame").getAttribute("alt"),alt[language]);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
         await captureScreenshot(page,{path:output+"/dessert-feed-"+width+"-"+language+".png"});
@@ -308,7 +308,7 @@ try {
         await like.tap(); await card.locator('.feed-like[aria-pressed="true"]').waitFor();
         await like.tap(); await card.locator('.feed-like[aria-pressed="false"]').waitFor();
         await share.tap(); await page.waitForFunction(()=>window.__dessertShares.length===1);
-        const url=origin+"/share/"+language+"/desserts--chocolate-cake.html";
+        const url=origin+"/share/"+language+"/desserts--almond-tart.html";
         assert.equal(await page.evaluate(()=>window.__dessertShares[0].url),url);
         await page.evaluate(()=>{window.__dessertShareFailure=true;});
         await share.tap(); await page.locator("#feed-share[open]").waitFor();
@@ -327,7 +327,7 @@ try {
         await cta.tap();
         await page.waitForFunction(()=>document.querySelector("#menu-cart-count").textContent==="1");
         assert.deepEqual((await storedOrder(page)).lines,[{id,quantity:1}]);
-        assert.equal(moneyValue(await page.locator("#menu-cart-total").textContent()),cake.item.price);
+        assert.equal(moneyValue(await page.locator("#menu-cart-total").textContent()),tart.item.price);
         if(!await page.locator("#menu-cart-dialog").evaluate(el=>el.open)) await page.locator("#menu-cart-trigger").tap();
         await page.locator("#menu-cart-dialog[open]").waitFor();
         await page.locator("#menu-checkout-trigger").tap();
@@ -337,8 +337,8 @@ try {
         await checkout.locator(".order-ticket-qr").waitFor();
         assert.equal(await checkout.locator(".order-ticket-qr").count(),1);
         assert.ok(await checkout.locator(".order-ticket-qr").isVisible());
-        assert.equal(moneyValue(await checkout.locator(".order-ticket-total").textContent()),cake.item.price);
-        assert.ok((await checkout.locator(".order-ticket-lines").textContent()).includes(cake.item.name[language]));
+        assert.equal(moneyValue(await checkout.locator(".order-ticket-total").textContent()),tart.item.price);
+        assert.ok((await checkout.locator(".order-ticket-lines").textContent()).includes(tart.item.name[language]));
         await page.waitForFunction(lang=>window.robysDessertStoryAnalytics.snapshot()["feed:"+lang+":story_qr_created"]===1,language);
         const metrics=await page.evaluate(()=>window.robysDessertStoryAnalytics.snapshot());
         assert.equal(metrics["feed:"+language+":story_add_to_cart"],1);
@@ -346,7 +346,7 @@ try {
         assert.equal(metrics["feed:"+language+":story_like"],1);
         assert.equal(metrics["feed:"+language+":story_share"],2);
         assert.equal(metrics["feed:"+language+":story_buy_intent"],1);
-        assert.equal(metrics["feed:"+language+":story_swipe"],2);
+        assert.equal(metrics["feed:"+language+":story_swipe"],3);
         assert.ok(Object.entries(metrics).every(([key,value])=>/^(feed|list|grid):(tr|en|ru):story_(impression|swipe|advance|completed|like|share|buy_intent|add_to_cart|qr_created)$/.test(key)&&Number.isSafeInteger(value)));
         report.cases.push({case:"DES-001-feed-funnel",width,language,result:"PASS",touch:true,shareBoundary:true,qr:true,finaleCta:true,localMetrics:metrics});
         for (const mode of ["list","grid"]) {
@@ -357,9 +357,9 @@ try {
           const trigger=row.locator(".dessert-story-open"); await trigger.waitFor();
           await trigger.tap();
           const dialog=page.locator("#dessert-story-modal[open]"); await dialog.waitFor();
-          assert.equal(await dialog.locator("#dessert-story-title").textContent(),cake.item.name[language]);
-          await dialog.locator(".dessert-story-next").tap(); await dialog.locator(".dessert-story-next").tap();
-          await frameReady(page,"#dessert-story-modal img","/03-"+language+".jpg");
+          assert.equal(await dialog.locator("#dessert-story-title").textContent(),tart.item.name[language]);
+          await dialog.locator(".dessert-story-next").tap(); await dialog.locator(".dessert-story-next").tap(); await dialog.locator(".dessert-story-next").tap();
+          await page.locator('#dessert-story-modal .dessert-story-image img[alt="'+alt[language]+'"]').waitFor();
           assert.equal(await dialog.locator("img").getAttribute("alt"),alt[language]);
           const b=await dialog.boundingBox();
           assert.ok(b && b.x>=-1 && b.y>=-1 && b.x+b.width<=width+1 && b.y+b.height<=845);
@@ -384,12 +384,12 @@ try {
           await dialog.locator(".dessert-story-close").tap(); await dialog.waitFor({state:"hidden"});
           const before=(await storedOrder(page)).lines.find(line=>line.id===id).quantity;
           await trigger.tap();await dialog.waitFor();
-          assert.equal(await modalBuy.isVisible(),false,"purchase is gated by the third frame");
-          await dialog.locator(".dessert-story-next").tap(); await dialog.locator(".dessert-story-next").tap();
+          assert.equal(await modalBuy.isVisible(),false,"purchase is gated by the fourth frame");
+          await dialog.locator(".dessert-story-next").tap(); await dialog.locator(".dessert-story-next").tap(); await dialog.locator(".dessert-story-next").tap();
           await modalBuy.tap();
           await dialog.waitFor({state:"hidden"});
           await page.locator("#menu-product-dialog[open]").waitFor();
-          assert.equal(await page.locator("#menu-product-title").textContent(),cake.item.name[language]);
+          assert.equal(await page.locator("#menu-product-title").textContent(),tart.item.name[language]);
           await page.locator("#menu-add-to-cart").tap();
           await page.locator("#menu-cart-dialog[open]").waitFor();
           assert.deepEqual((await storedOrder(page)).lines,[{id,quantity:before+1}]);
@@ -398,7 +398,7 @@ try {
           const modalCheckout=page.locator(".order-checkout-dialog[open]");
           await modalCheckout.locator(".order-ticket-qr").waitFor();
           assert.equal(await modalCheckout.locator(".order-ticket-qr").count(),1);
-          assert.ok((await modalCheckout.locator(".order-ticket-lines").textContent()).includes(cake.item.name[language]));
+          assert.ok((await modalCheckout.locator(".order-ticket-lines").textContent()).includes(tart.item.name[language]));
           await page.waitForFunction(({mode,language})=>window.robysDessertStoryAnalytics.snapshot()[mode+":"+language+":story_qr_created"]===1,{mode,language});
           report.cases.push({case:"DES-001-modal",mode,width,language,result:"PASS",finaleCta:true,modalSocial:true,qr:true});
         }
@@ -2026,16 +2026,17 @@ try {
     const incomingDocument = await page.evaluate(() => window.__qaSemanticDocument);
     assert.ok(incomingDocument && incomingDocument !== outgoingDocument, "Native reload replaces the document");
     semanticPhase = "desserts-recovery";
-    const recoveredCake = page.locator('.full-menu-item[data-product-id="desserts:chocolate-cake"]');
-    await recoveredCake.scrollIntoViewIfNeeded();
-    await recoveredCake.locator(".dessert-story-open").waitFor();
+    const recoveredTart = page.locator('.full-menu-item[data-product-id="desserts:almond-tart"]');
+    await recoveredTart.scrollIntoViewIfNeeded();
+    await recoveredTart.locator(".dessert-story-open").waitFor();
     assert.equal(await page.locator("#dessert-story-modal").count(), 1, "The current document must load the complete story after reload");
-    await recoveredCake.locator(".dessert-story-open").click();
+    await recoveredTart.locator(".dessert-story-open").click();
     const recoveredStory = page.locator("#dessert-story-modal[open]");
     await recoveredStory.waitFor();
     await recoveredStory.locator(".dessert-story-next").click();
     await recoveredStory.locator(".dessert-story-next").click();
-    await recoveredStory.locator('img[src$="/03-en.jpg"]').waitFor();
+    await recoveredStory.locator(".dessert-story-next").click();
+    await recoveredStory.locator('.dessert-story-image img[alt="Want some?"]').waitFor();
     await page.waitForFunction(() => {
       const image = document.querySelector('#dessert-story-modal[open] img');
       return image?.complete && image.naturalWidth > 0;
@@ -2089,7 +2090,7 @@ try {
     await broken.route(dependency, route => { injected++; return route.fulfill({ status: 503, contentType: "text/javascript", body: "" }); });
     await broken.goto(`${origin}/menu.html?view=list&lang=en#desserts`);
     await waitForMenuMode(broken, "list");
-    await broken.locator('.full-menu-item[data-product-id="desserts:chocolate-cake"]').scrollIntoViewIfNeeded();
+    await broken.locator('.full-menu-item[data-product-id="desserts:almond-tart"]').scrollIntoViewIfNeeded();
     // Attach the listener before navigation via observeErrors above, then use
     // a bounded poll of its retained evidence to avoid a missed event.
     const deadline = Date.now() + 15000;
@@ -2099,7 +2100,7 @@ try {
     assert.equal(injected, 1, "The controlled dependency failure must actually execute");
     assert.ok(brokenErrors.some(error => error.startsWith("console.error: Dessert")), JSON.stringify(brokenErrors));
     assert.equal(await broken.locator("#dessert-story-modal").count(), 0);
-    assert.equal(await broken.locator('.full-menu-item[data-product-id="desserts:chocolate-cake"] .full-menu-item-media').isVisible(), true);
+    assert.equal(await broken.locator('.full-menu-item[data-product-id="desserts:almond-tart"] .full-menu-item-media').isVisible(), true);
     report.cases.push({ case: "dessert-active-import-negative-control", result: "PASS", activeDependencyFailureObserved: true });
     await broken.close();
     await context.close();

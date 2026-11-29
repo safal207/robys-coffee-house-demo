@@ -178,7 +178,7 @@ test('Dessert Stories ownership maps exact source and CI paths to real browser a
     for (const checkId of ['dessert-story-browser', 'visual-baseline', 'ios-route-webkit']) {
       assert.ok(plan.externalChecks.includes(checkId), path + ': ' + checkId);
     }
-    assert.ok(plan.impactedJourneys.includes('dessert-story-three-views'), path);
+    assert.ok(plan.impactedJourneys.includes('dessert-story-four-frames'), path);
   }
   // Reviewed PR #527 paths and this registry repair. The list is intentionally
   // explicit: an unknown sibling must remain unmapped rather than pass by glob.
@@ -186,13 +186,8 @@ test('Dessert Stories ownership maps exact source and CI paths to real browser a
     '.github/workflows/dessert-story-contract.yml', 'dessert-story.css',
     'integrity-manifest.json', 'menu-feed.html', 'menu-grid.html', 'menu.html',
     'scripts/test-dessert-story-browser.mjs', 'scripts/test-dessert-story.mjs',
-    'scripts/verify-ios-route-webkit.mjs', 'src/dessert-story.js',
-    'src/dessert-story-loader.js',
-    'src/products/stories/chocolate-cake/01.jpg',
-    'src/products/stories/chocolate-cake/02.jpg',
-    'src/products/stories/chocolate-cake/03-en.jpg',
-    'src/products/stories/chocolate-cake/03-ru.jpg',
-    'src/products/stories/chocolate-cake/03-tr.jpg',
+    'scripts/test-menu-feed-browser.mjs', 'scripts/verify-ios-route-webkit.mjs', 'src/dessert-story.js',
+    'src/dessert-story-loader.js', 'src/products/menu-v1/desserts--almond-tart.webp',
     'sw-core-v64.js', 'qa/causal-regression-graph.json',
     'scripts/test-causal-regression-pipeline.mjs'
   ];

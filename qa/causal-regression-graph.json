@@ -765,14 +765,17 @@
     },
     {
       "id": "dessert-story",
-      "label": "Chocolate Cake three-frame swipe, localized finales, modal entry and CSP-safe media",
+      "label": "Almond Tart four-frame swipe, localized red-and-white finale, modal entry and CSP-safe original product photo",
       "paths": [
         ".github/workflows/dessert-story-contract.yml",
         "dessert-story.css",
         "scripts/test-dessert-story-browser.mjs",
         "scripts/test-dessert-story.mjs",
         "src/dessert-story.js",
-        "src/dessert-story-loader.js"
+        "src/dessert-story-loader.js",
+        "scripts/test-menu-feed-browser.mjs",
+        "scripts/verify-ios-route-webkit.mjs",
+        "src/products/menu-v1/desserts--almond-tart.webp"
       ],
       "dependsOn": [
         "menu-feed",
@@ -1517,7 +1520,7 @@
     },
     {
       "id": "dessert-story-browser",
-      "label": "Chocolate Cake story three languages, swipe, modal geometry and strict CSP (own workflow)",
+      "label": "Almond Tart four-frame story, three languages, swipe, modal geometry and strict CSP",
       "kind": "browser",
       "execution": "existing-workflow",
       "workflow": ".github/workflows/dessert-story-contract.yml",
@@ -2281,8 +2284,8 @@
       "metrics": []
     },
     {
-      "id": "dessert-story-three-views",
-      "label": "Chocolate Cake three-frame TR/EN/RU journey in feed, grid and list",
+      "id": "dessert-story-four-frames",
+      "label": "Almond Tart four-frame TR/EN/RU journey in feed, grid and list",
       "components": [
         "dessert-story"
       ],

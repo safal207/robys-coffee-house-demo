@@ -8,9 +8,13 @@ on:
       - "src/dessert-story.js"
       - "src/dessert-story-loader.js"
       - "dessert-story.css"
-      - "src/products/stories/chocolate-cake/**"
+      - "src/products/menu-v1/desserts--almond-tart.webp"
       - "scripts/test-dessert-story.mjs"
       - "scripts/test-dessert-story-browser.mjs"
+      - "scripts/test-menu-feed-browser.mjs"
+      - "scripts/test-causal-regression-pipeline.mjs"
+      - "scripts/verify-ios-route-webkit.mjs"
+      - "qa/causal-regression-graph.json"
       - ".github/workflows/dessert-story-contract.yml"
 permissions:
   contents: read
