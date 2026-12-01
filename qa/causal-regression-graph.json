@@ -14,7 +14,8 @@
         "scripts/menu-runtime-source.mjs",
         "scripts/menu-styles-bundle.mjs",
         "scripts/test-menu-runtime-contract.mjs",
-        "scripts/test-menu-styles-bundle.mjs"
+        "scripts/test-menu-styles-bundle.mjs",
+        "scripts/generate-integrity-manifest.mjs"
       ],
       "dependsOn": []
     },
@@ -83,7 +84,8 @@
         "src/amenities.ts",
         "src/seasonal-theme.ts",
         "seasonal-theme.js",
-        "src/.parts/**"
+        "src/.parts/**",
+        "scripts/test-hero-playback.mjs"
       ],
       "dependsOn": [
         "build",
@@ -728,6 +730,8 @@
         ".github/workflows/visual-regression.yml",
         ".github/workflows/dependency-build-edges.yml",
         "scripts/visual-regression.mjs",
+        "scripts/verify-regression-contracts.mjs",
+        "scripts/verify-p1-interface-contracts.mjs",
         "qa.js",
         ".github/workflows/causal-regression.yml",
         "qa/journey-latency-budgets.json",
@@ -735,7 +739,8 @@
         "scripts/measure-journey-responsiveness.mjs",
         "scripts/test-journey-measurement.mjs",
         "docs/qa/causal-regression-pipeline.md",
-        "scripts/test-causal-regression-pipeline.mjs"
+        "scripts/test-causal-regression-pipeline.mjs",
+        "qa-interactions.js"
       ],
       "dependsOn": [
         "build"
@@ -756,6 +761,29 @@
       "dependsOn": [
         "build",
         "catalog"
+      ]
+    },
+    {
+      "id": "dessert-story",
+      "label": "Almond Tart four-frame swipe, localized red-and-white finale, modal entry and CSP-safe original product photo",
+      "paths": [
+        ".github/workflows/dessert-story-contract.yml",
+        "dessert-story.css",
+        "scripts/test-dessert-story-browser.mjs",
+        "scripts/test-dessert-story.mjs",
+        "src/dessert-story.js",
+        "src/dessert-story-loader.js",
+        "scripts/test-menu-feed-browser.mjs",
+        "scripts/verify-ios-route-webkit.mjs",
+        "src/products/menu-v1/desserts--almond-tart.webp"
+      ],
+      "dependsOn": [
+        "menu-feed",
+        "menu-list",
+        "menu-view",
+        "feed-social",
+        "product-photos",
+        "i18n"
       ]
     }
   ],
@@ -804,7 +832,8 @@
         "browser-prerequisites",
         "browser-diagnostics",
         "experience",
-        "menu-nutrition"
+        "menu-nutrition",
+        "dessert-story"
       ],
       "execution": "pipeline",
       "always": true
@@ -821,7 +850,8 @@
         "analytics",
         "order-storage",
         "offline-cache",
-        "publication"
+        "publication",
+        "dessert-story"
       ],
       "execution": "pipeline",
       "always": true
@@ -868,7 +898,8 @@
         "order-ui",
         "share-links",
         "offline-cache",
-        "browser-prerequisites"
+        "browser-prerequisites",
+        "dessert-story"
       ],
       "execution": "pipeline",
       "browsers": [
@@ -1264,7 +1295,8 @@
         "shared-styles",
         "gallery",
         "families-combos",
-        "discover"
+        "discover",
+        "dessert-story"
       ],
       "execution": "existing-workflow",
       "browsers": [
@@ -1398,7 +1430,8 @@
         "home",
         "menu-list",
         "business-profile",
-        "browser-prerequisites"
+        "browser-prerequisites",
+        "dessert-story"
       ],
       "execution": "existing-workflow",
       "browsers": [
@@ -1481,6 +1514,20 @@
         "browser-prerequisites"
       ],
       "execution": "pipeline",
+      "browsers": [
+        "chromium"
+      ]
+    },
+    {
+      "id": "dessert-story-browser",
+      "label": "Almond Tart four-frame story, three languages, swipe, modal geometry and strict CSP",
+      "kind": "browser",
+      "execution": "existing-workflow",
+      "workflow": ".github/workflows/dessert-story-contract.yml",
+      "command": "node scripts/test-dessert-story-browser.mjs",
+      "components": [
+        "dessert-story"
+      ],
       "browsers": [
         "chromium"
       ]
@@ -2233,6 +2280,21 @@
       "checks": [
         "source-contracts",
         "menu-nutrition-browser"
+      ],
+      "metrics": []
+    },
+    {
+      "id": "dessert-story-four-frames",
+      "label": "Almond Tart four-frame TR/EN/RU journey in feed, grid and list",
+      "components": [
+        "dessert-story"
+      ],
+      "checks": [
+        "source-contracts",
+        "dessert-story-browser",
+        "menu-feed-browser",
+        "visual-baseline",
+        "ios-route-webkit"
       ],
       "metrics": []
     }
