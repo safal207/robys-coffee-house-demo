@@ -156,6 +156,18 @@ try {
   assert.match(await dialog.locator("img").getAttribute("src"),/desserts--almond-tart\.webp$/);
   assert.equal(await dialog.locator(".dessert-story-image img").getAttribute("alt"),"Want some?");
   mkdirSync(".artifacts/dessert-story",{recursive:true});
+  const modalPhoto=dialog.locator(".dessert-story-image img");
+  await modalPhoto.evaluate(async img=>{
+    await img.decode();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const bounds=img.getBoundingClientRect();
+    const stage=img.parentElement.getBoundingClientRect();
+    if(!img.complete||!img.naturalWidth||!img.naturalHeight||bounds.width<100||bounds.height<100||
+       stage.width<100||stage.height<100||getComputedStyle(img).visibility!=="visible"||
+       getComputedStyle(img).display==="none"){
+      throw Error("VIS-DES-002: modal photo not decoded or not visible");
+    }
+  });
   await page.screenshot({path:".artifacts/dessert-story/story-modal-390.png"});
   const modalLike=dialog.locator(".dessert-story-like");
   await modalLike.click();assert.equal(await modalLike.getAttribute("aria-pressed"),"true");
