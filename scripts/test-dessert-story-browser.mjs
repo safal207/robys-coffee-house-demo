@@ -82,6 +82,8 @@ try {
     if(!image.naturalWidth)throw Error("Story photograph did not decode");
   });
   await photoReady();
+  mkdirSync(".artifacts/dessert-story",{recursive:true});
+  await slide.screenshot({path:".artifacts/dessert-story/tart-frame-1.png"});
   assert.equal(await page.locator(".dessert-story-open").count(),1,"Only Almond Tart gets an entry");
   assert.match(await slide.getAttribute("aria-label"),/Bademli Turta/);
   const photo=page.locator(".dessert-story-frame");
@@ -94,12 +96,15 @@ try {
   await page.mouse.up();
   await page.locator('.feed-card[data-dessert-frame="2"] .dessert-story-feed').waitFor();
   assert.equal(await slide.evaluate(el=>getComputedStyle(el,"::after").opacity),"1","frame two must show the spoon");
+  await slide.screenshot({path:".artifacts/dessert-story/tart-frame-2.png"});
   await slide.focus();await page.keyboard.press("ArrowLeft");
   await page.locator('.feed-card[data-dessert-frame="3"] .dessert-story-feed').waitFor();
   assert.equal(await slide.evaluate(el=>getComputedStyle(el,"::before").opacity),"1","frame three must show the bite");
+  await slide.screenshot({path:".artifacts/dessert-story/tart-frame-3.png"});
   await slide.focus();await page.keyboard.press("ArrowLeft");
   await page.locator('.feed-card[data-dessert-frame="4"] .dessert-story-feed').waitFor();
-  assert.ok(await slide.evaluate(el=>getComputedStyle(el,"::after").content.includes("Want some?")),"finale headline must be localized");
+  assert.equal(await photo.getAttribute("alt"),"İster misin?");
+  assert.ok(await slide.evaluate(el=>getComputedStyle(el,"::after").content.includes("İster misin?")),"Turkish finale headline must be localized");
   for(const [lang,localeLabel,alt] of [["ru","Миндальный тарт","Хочешь?"],["en","Almond Tart","Want some?"]]){
     await page.evaluate(lang=>{
       document.querySelectorAll(".feed-languages [data-lang]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.lang===lang)));
@@ -109,6 +114,8 @@ try {
     await slide.focus();await page.keyboard.press("ArrowLeft");await page.keyboard.press("ArrowLeft");await page.keyboard.press("ArrowLeft");
     await page.locator('.feed-card[data-dessert-frame="4"] .dessert-story-feed').waitFor();
     assert.equal(await photo.getAttribute("alt"),alt);
+    assert.ok(await slide.evaluate((el,expected)=>getComputedStyle(el,"::after").content.includes(expected),alt),"visible localized headline");
+    await slide.screenshot({path:".artifacts/dessert-story/tart-frame-4-"+lang+".png"});
   }
   const open=page.locator(".dessert-story-open");
   assert.equal(await open.getAttribute("aria-label"),"4-frame story");
@@ -154,7 +161,7 @@ try {
   await modalLike.click();assert.equal(await modalLike.getAttribute("aria-pressed"),"true");
   await dialog.locator(".dessert-story-share").click();
   await dialog.locator(".dessert-story-share-fallback:not([hidden])").waitFor();
-  assert.match(await dialog.locator(".dessert-story-share-fallback input").inputValue(),/share\\/en\\/desserts--almond-tart\\.html$/);
+  assert.equal(new URL(await dialog.locator(".dessert-story-share-fallback input").inputValue()).pathname,"/share/en/desserts--almond-tart.html");
   await page.locator(".full-menu-item-media").evaluate(el=>{window.__storyBuyClicks=0;el.addEventListener("click",()=>window.__storyBuyClicks++);});
   await page.keyboard.press("Escape");
   await dialog.waitFor({state:"hidden"});
