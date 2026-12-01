@@ -20,7 +20,7 @@ const combinedAppOwnership = {
   'menu-feedback.css': ['menu-view'],
   'menu-feedback.js': ['menu-view'],
   'scripts/lighthouse-comment.mjs': ['qa-registry'],
-  'scripts/test-menu-feed-browser.mjs': ['menu-list', 'menu-feed'],
+  'scripts/test-menu-feed-browser.mjs': ['menu-list', 'menu-feed', 'dessert-story'],
   'scripts/test-menu-feed-viewer-entry.mjs': ['feed-social'],
   'scripts/test-menu-feed.mjs': ['menu-feed'],
   'scripts/test-menu-feedback.mjs': ['menu-view'],
@@ -417,7 +417,8 @@ test('adopted setup workflows and canonical iOS assertions retain narrow ownersh
     assert.deepEqual(result.unmappedPaths, []);
   }
   const routeAssertions = impactPlan(graph, ['scripts/verify-ios-route-webkit.mjs']);
-  assert.deepEqual(routeAssertions.directComponents, ['business-profile']);
+  assert.deepEqual(routeAssertions.directComponents, ['business-profile', 'dessert-story']);
+  assert.ok(routeAssertions.impactedJourneys.includes('dessert-story-four-frames'));
   assert.ok(routeAssertions.impactedJourneys.includes('business-directions'));
   assert.ok(routeAssertions.externalChecks.includes('ios-route-webkit'));
   assert.equal(routeAssertions.impactedComponents.includes('browser-prerequisites'), false);
