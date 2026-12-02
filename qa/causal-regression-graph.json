@@ -58,7 +58,8 @@
         "hero-balance.css",
         "final-qa*.css",
         "coffee-paths.css",
-        "seasonal.css"
+        "seasonal.css",
+        "scripts/test-seasonal-theme-browser.mjs"
       ],
       "dependsOn": [
         "build"
@@ -303,7 +304,8 @@
         "scripts/premium-feedback-regression.mjs",
         "scripts/test-menu-custom-pairing-browser.mjs",
         "scripts/adversarial-browser.mjs",
-        "scripts/test-order-release-built-browser.mjs"
+        "scripts/test-order-release-built-browser.mjs",
+        "scripts/test-order-ticket.mjs"
       ],
       "dependsOn": [
         "order-model",

@@ -598,3 +598,16 @@ test('scripts/test-combo-video-cache.mjs changes retain causal regression covera
   assert.ok(result.impactedComponents.includes('offline-cache'));
   assert.ok(result.externalChecks.includes('offline-browser'));
 });
+
+test('seasonal and cashier regression fixtures retain causal coverage', () => {
+  const cases = [
+    ['scripts/test-seasonal-theme-browser.mjs', 'shared-styles'],
+    ['scripts/test-order-ticket.mjs', 'order-ui']
+  ];
+  for (const [file, component] of cases) {
+    const result = impactPlan(graph, [file]);
+    assert.deepEqual(result.unmappedPaths, []);
+    assert.ok(result.directComponents.includes(component));
+    assert.ok(result.selectedChecks.includes('source-contracts'));
+  }
+});
