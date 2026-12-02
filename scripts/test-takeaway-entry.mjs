@@ -37,7 +37,7 @@ test("changing to the list skips entrance work while generic café visits retain
   assert.deepEqual(run("https://example.test/cafe/?entry=off"), { pending: undefined, preloads: 0, imports: 0 });
 });
 
-function harness({ warm = false, language = "tr", reduced = false, image = "ready", storageFails = false, activated = false, vibration = "available", animation = "normal", animationDelay = 0 } = {}) {
+function harness({ warm = false, language = "tr", search = "", reduced = false, image = "ready", storageFails = false, activated = false, vibration = "available", animation = "normal", animationDelay = 0 } = {}) {
   let time = 0;
   let sequence = 0;
   const tasks = new Map();
@@ -97,7 +97,7 @@ function harness({ warm = false, language = "tr", reduced = false, image = "read
   const window = Object.assign(new Target(), {
     setTimeout: schedule, clearTimeout: (id) => tasks.delete(id), sessionStorage,
     localStorage: { getItem: () => { if (storageFails) throw new Error(); return language; } },
-    matchMedia: () => motion
+    matchMedia: () => motion, location: { search }
   });
   window.addEventListener("robys:entry-state", (event) => events.push({ ...event.detail, at: time }));
   const navigator = { userActivation: { hasBeenActive: activated } };
@@ -105,7 +105,7 @@ function harness({ warm = false, language = "tr", reduced = false, image = "read
     if (vibration === "throws") throw new Error("blocked");
     pulses.push(ms); return true;
   };
-  const context = vm.createContext({ window, document, navigator, CustomEvent: class { constructor(type, data) { this.type = type; this.detail = data.detail; } } });
+  const context = vm.createContext({ window, document, navigator, URLSearchParams, CustomEvent: class { constructor(type, data) { this.type = type; this.detail = data.detail; } } });
   vm.runInContext(source, context);
   const tick = async (ms = 0) => {
     const until = time + ms;
@@ -166,6 +166,14 @@ for (const [language, text] of [["tr", "Yanına al."], ["en", "Take it with you.
     assert.equal(h.overlay().children[0].children[1].textContent, text);
   });
 }
+test("valid deep-link language wins and unsupported language falls back to saved copy", async () => {
+  for (const [search, expected] of [["?lang=ru", "Возьми с собой."], ["?lang=xx", "Take it with you."]]) {
+    const h = harness({ language: "en", search });
+    h.start();
+    await h.tick();
+    assert.equal(h.overlay().children[0].children[1].textContent, expected);
+  }
+});
 for (const image of ["broken", "stalled"]) {
   test(`${image} image never reveals partial content or strands the page`, async () => {
     const h = harness({ image }); h.start(); await h.tick(600); h.released();

@@ -591,3 +591,10 @@ test('.github/workflows/reviewdog.yml changes retain causal regression coverage'
   assert.ok(result.impactedComponents.includes('build'));
   assert.ok(result.selectedChecks.includes('source-contracts'));
 });
+
+test('scripts/test-combo-video-cache.mjs changes retain causal regression coverage', () => {
+  const result = impactPlan(graph, ['scripts/test-combo-video-cache.mjs']);
+  assert.deepEqual(result.unmappedPaths, []);
+  assert.ok(result.impactedComponents.includes('offline-cache'));
+  assert.ok(result.externalChecks.includes('offline-browser'));
+});

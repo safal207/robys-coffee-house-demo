@@ -10,6 +10,7 @@ import { MENU_STYLESHEET_FILE, MENU_STYLE_INPUTS, compileMenuStylesBundle, verif
 await import("./build-counter.mjs");
 
 const menuCatalogRevision = revisionFor("menu-catalog.js");
+const menuInteractionsRevision = revisionFor("menu-interactions.js");
 writeFileSync("menu-feedback.js", compileMenuRuntime(readFileSync("src/menu-feedback.js", "utf8")));
 const menuFeedbackRevision = revisionFor("menu-feedback.js");
 writeFileSync("menu-feed-viewer.js", compileMenuRuntime(readFileSync("src/menu-feed-viewer.js", "utf8")));
@@ -96,6 +97,9 @@ const menuFeedCssRevision = revisionFor("menu-feed.css");
 
 let menuSource = readFileSync("src/menu-app.js", "utf8");
 menuSource = synchronizeModuleImport(menuSource, "menu-order-ui.js", menuOrderRevision);
+menuSource = synchronizeModuleImport(menuSource, "menu-interactions.js", menuInteractionsRevision);
+menuSource = menuSource.replace(/new URL\("\.\/menu-interactions\.js\?v=[^"]+"/,
+  `new URL("./menu-interactions.js?v=${menuInteractionsRevision}"`);
 menuSource = synchronizeModuleImport(menuSource, "menu-family-ui.js", menuFamilyRevision);
 menuSource = synchronizeModuleImport(menuSource, "menu-combos-ui.js", menuCombosRevision);
 menuSource = synchronizeModuleImport(menuSource, "order-storage.js", orderStorageRevision);
@@ -683,10 +687,12 @@ serviceWorker = synchronizeServiceWorker(
 for (const [filePath, revision] of [
   [MENU_STYLESHEET_FILE, menuStylesRevision],
   ["menu-grid-prepaint.js", revisionFor("menu-grid-prepaint.js")],
+  ["menu-grid.css", revisionFor("menu-grid.css")],
   ["menu-grid-merchandising.js", revisionFor("menu-grid-merchandising.js")],
   ["social-offer.js", socialOfferRevision],
   ["coffee-paths.css", coffeePathsRevision],
   ["menu-catalog.js", menuCatalogRevision],
+  ["menu-interactions.js", menuInteractionsRevision],
   ["order-checkout.js", orderCheckoutRevision],
   ["order-storage.js", orderStorageRevision],
   ["cashier.js", cashierRevision],

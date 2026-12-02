@@ -1,8 +1,22 @@
 import assert from "node:assert/strict";
+import { createServer, request } from "node:http";
+import { once } from "node:events";
 import { chromium } from "playwright";
 import { verifyMenuStabilityLegacyWorker } from "./menu-stability-cache-proof.mjs";
 
-const baseUrl = process.env.BASE_URL ?? "http://127.0.0.1:4173";
+const origin = new URL(process.env.BASE_URL ?? "http://127.0.0.1:4173");
+assert.equal(origin.protocol, "http:");
+assert.ok(["localhost", "127.0.0.1"].includes(origin.hostname), "Offline probe requires a loopback fixture");
+let originAvailable = true;
+const gateway = createServer((incoming, outgoing) => {
+  if (!originAvailable) return outgoing.destroy();
+  const upstream = request(origin, { path: incoming.url, method: incoming.method }, response => {
+    outgoing.writeHead(response.statusCode, response.headers);
+    response.pipe(outgoing);
+  });
+  upstream.on("error", () => outgoing.destroy());
+  upstream.end();
+});
 
 async function waitForServiceWorker(context, timeout = 30000) {
   const existing = context.serviceWorkers()[0];
@@ -35,6 +49,9 @@ page.on("pageerror", (error) => browserMessages.push(`pageerror: ${error.message
 
 try {
   await verifyMenuStabilityLegacyWorker(browser);
+  gateway.listen(0, "127.0.0.1");
+  await once(gateway, "listening");
+  const baseUrl = `http://127.0.0.1:${gateway.address().port}`;
   await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
   const legacyCacheIsolation = await page.evaluate(async () => {
     const cacheName = "robys-test-legacy-smart-choice-v40";
@@ -98,6 +115,14 @@ try {
   assert.deepEqual(uncachedFamilyPhotos, [],
     "All family photos must be precached before the panel is first revealed");
 
+  // A reachable missing URL must retain HTTP 404, not look like a disconnection.
+  const onlineNotFound = await page.goto(`${baseUrl}/missing-online-check`, { waitUntil: "domcontentloaded" });
+  assert.equal(onlineNotFound?.status(), 404, "An online missing route must remain HTTP 404");
+
+  // Context emulation alone can leave requests from the worker online.
+  originAvailable = false;
+  await assert.rejects(fetch(`${baseUrl}/missing-offline-check`),
+    "The fixture must disconnect before testing service-worker navigation");
   await context.setOffline(true);
   await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
   await page.locator(".hero-actions a[href='menu.html']").waitFor({ state: "visible", timeout: 15000 });
@@ -106,9 +131,18 @@ try {
     0,
     "Cached homepage must not revive the install offer"
   );
-  await page.goto(`${baseUrl}/missing-offline-check`, { waitUntil: "domcontentloaded" });
+  const offlineFallback = await page.goto(`${baseUrl}/missing-offline-check`, { waitUntil: "domcontentloaded" });
+  const fallbackSnapshot = await page.evaluate(async () => ({
+    hasWorker: Boolean(navigator.serviceWorker?.controller),
+    offlineCached: Boolean(await caches.match(new URL("offline.html", navigator.serviceWorker?.controller?.scriptURL || location.href))),
+    title: document.title,
+    marker: document.querySelector(".offline-code")?.textContent ?? null,
+    bodyStart: document.body?.innerText?.slice(0, 200) ?? ""
+  }));
+  console.log("[OFFLINE-FALLBACK]", JSON.stringify({ status: offlineFallback?.status(), ...fallbackSnapshot }));
+  assert.equal(offlineFallback?.status(), 503, "An offline unknown route must return HTTP 503 instead of 404");
   await page.locator(".offline-code").waitFor({ state: "visible", timeout: 15000 });
-  assert.match(await page.locator("h1").textContent(), /Нет интернета/i);
+  assert.match(await page.locator("h1").textContent(), /Bağlantı yok/i);
 
   await page.goto(`${baseUrl}/menu.html?view=list`, { waitUntil: "domcontentloaded" });
   await page.locator("#menu-root > *").first().waitFor({ state: "visible", timeout: 15000 });
@@ -182,4 +216,5 @@ try {
   await context.setOffline(false).catch(() => {});
   await context.close();
   await browser.close();
+  if (gateway.listening) await new Promise(resolve => gateway.close(resolve));
 }

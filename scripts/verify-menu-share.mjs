@@ -35,8 +35,11 @@ assert(runtime.includes("export async function shareMenu"), "Share behavior must
 assert(runtime.includes("export function completeNativeShare"), "Native share completion must preserve localized feedback and analytics");
 assert(runtime.includes("!skipNative && typeof navigator.share"), "Fallback share must not retry a rejected native share");
 assert(runtime.includes("export function track"), "Menu action tracking must be callable from the interaction loader");
-assert(menuPageRuntime.includes('import("./menu-interactions.js?v=20260923-web-only-v4")'), "Menu actions are not loaded on demand at the web-only revision");
-assert(serviceWorker.includes('"./menu-interactions.js?v=20260923-web-only-v4"'), "Offline cache must use the same web-only menu interactions revision");
+const interactionsRevision = createHash("sha256").update(runtime).digest("hex").slice(0, 12);
+const interactionsUrl = `./menu-interactions.js?v=${interactionsRevision}`;
+assert(menuPageRuntime.includes(`import("${interactionsUrl}")`), "Menu actions must load on demand at their content revision");
+assert(menuPageRuntime.includes(`new URL("${interactionsUrl}", import.meta.url)`), "Menu action retry must use the same content revision");
+assert(serviceWorker.includes(`"${interactionsUrl}"`), "Offline cache must include the same exact menu interactions revision");
 assert(menuPageRuntime.includes('menuShareButton?.addEventListener("click"'), "First-click share activation is missing");
 assert(menuPageRuntime.includes('if (typeof navigator.share !== "function")'), "Browsers without Web Share must use the link fallback");
 assert(menuPageRuntime.includes("const nativeShare = navigator.share(payload)"), "Native share must run synchronously in the activation handler");

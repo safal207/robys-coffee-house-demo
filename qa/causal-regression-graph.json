@@ -79,6 +79,7 @@
         "src/conversion.js",
         "conversion.js",
         "takeaway-entry.js",
+        "scripts/test-takeaway-entry.mjs",
         "morning-entry-v2.js",
         "day-night-entry.js",
         "src/amenities.ts",
@@ -549,7 +550,8 @@
         "share/**",
         "menu-share-entry.js",
         "menu-share-entry.css",
-        "scripts/build-menu-share-pages.mjs"
+        "scripts/build-menu-share-pages.mjs",
+        "scripts/verify-menu-share.mjs"
       ],
       "dependsOn": [
         "catalog",
@@ -612,7 +614,9 @@
         "scripts/verify-offline-browser.mjs",
         "scripts/test-menu-catalog-revision.mjs",
         "offline.css",
-        "refresh.html"
+        "refresh.html",
+        "offline.html",
+        "scripts/test-combo-video-cache.mjs"
       ],
       "dependsOn": [
         "build"
@@ -630,7 +634,9 @@
         "scripts/live-smoke.mjs",
         ".github/workflows/live-smoke.yml",
         ".github/workflows/live-smoke-contract.yml",
-        ".nojekyll"
+        ".nojekyll",
+        "error-pages.js",
+        "scripts/verify-seo-content-deploy.mjs"
       ],
       "dependsOn": [
         "build",
