@@ -584,3 +584,10 @@ test('transition URLs must match the declared local HTTPS origin and the journey
   }
   assert.equal(evaluateTimings(timingReport(), plan(), graph).status, 'PASS');
 });
+
+test('.github/workflows/reviewdog.yml changes retain causal regression coverage', () => {
+  const result = impactPlan(graph, ['.github/workflows/reviewdog.yml']);
+  assert.deepEqual(result.unmappedPaths, []);
+  assert.ok(result.impactedComponents.includes('build'));
+  assert.ok(result.selectedChecks.includes('source-contracts'));
+});
