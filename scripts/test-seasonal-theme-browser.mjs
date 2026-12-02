@@ -30,7 +30,7 @@ const server = createServer({ key: readFileSync(join(certificate, "key.pem")), c
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const origin = `https://127.0.0.1:${server.address().port}`;
-const subjects = ["index.html", "menu.html", "discover.html", "smart-choice/index.html", "experience/index.html", "ru/coffee-gazipasa.html",
+const subjects = ["index.html", "menu.html", "menu-feed.html", "menu-grid.html", "discover.html", "smart-choice/index.html", "experience/index.html", "ru/coffee-gazipasa.html",
   "src/seasonal-theme.ts", "src/bootstrap-v2.js", "bootstrap-v2.js", "seasonal-theme.js", "seasonal.css", "menu-runtime.css", "sw-core-v64.js", "integrity-manifest.json", "scripts/test-seasonal-theme-browser.mjs"];
 const hashes = () => Object.fromEntries(subjects.map(file => [file, createHash("sha256").update(readFileSync(file)).digest("hex")]));
 const report = { generatedAt: new Date().toISOString(), baseCommit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
@@ -48,10 +48,15 @@ async function visit(browser, path, { width = 390, height = 844, language = "ru"
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error.message));
     if (javaScriptEnabled) {
-      if (rollover) await page.clock.install({ time: new Date(time) });
-      else await page.clock.setFixedTime(new Date(time));
+      const visitTime = new Date(time);
+      if (rollover) {
+        await page.clock.install({ time: new Date(visitTime.getTime() - 60_000) });
+        await page.clock.pauseAt(visitTime);
+      } else {
+        await page.clock.setFixedTime(visitTime);
+      }
     }
-    const response = await page.goto(`${origin}/${path}?entry=off`, { waitUntil: "load" });
+    const response = await page.goto(`${origin}/${path}${path.includes("?") ? "&" : "?"}entry=off`, { waitUntil: "load" });
     assert.equal(response.status(), 200);
     await page.evaluate(async () => { if (document.fonts?.ready) await document.fonts.ready; });
     await callback(page);
@@ -124,6 +129,28 @@ try {
           await run(`${name}/${path}/390/${language}`, () => visit(browser, path, { language }, page => checkBadge(page, { language })));
         }
       }
+      for (const [path, url] of [["index.html", "index.html"], ["menu.html", "menu.html?view=list"], ["menu-grid.html", "menu-grid.html?view=grid"], ["menu-feed.html", "menu-feed.html?view=feed"]]) {
+        for (const language of ["tr", "en", "ru"]) {
+          await run(`${name}/new-year/${path}/${language}`, () => visit(browser, url, { time: "2026-12-02T12:00:00+03:00", language }, async page => {
+            await checkBadge(page, { language });
+            const greeting = { tr: "Mutlu yıllar!", en: "Happy New Year!", ru: "С Новым годом!" };
+            assert.equal(await page.locator(".robys-seasonal-mark span[lang]:visible").innerText(), greeting[language]);
+            if (name === "chromium" && language === "ru") {
+              await page.screenshot({ path: join(output, `${path.replace(".html", "")}-new-year-${name}-390-ru.png`), animations: "disabled" });
+            }
+          }));
+        }
+      }
+      for (const [time, visible] of [
+        ["2026-11-30T23:59:59+03:00", false], ["2026-12-01T00:00:00+03:00", true],
+        ["2027-01-07T23:59:59+03:00", true], ["2027-01-08T00:00:00+03:00", false]
+      ]) await run(`${name}/new-year/date/${time}`, () => visit(browser, "index.html", { time }, page => checkBadge(page, { visible })));
+      await run(`${name}/new-year/midnight-sunset-without-reload`, () => visit(browser, "index.html", { time: "2027-01-07T23:59:59+03:00", rollover: true }, async page => {
+        await checkBadge(page);
+        await page.clock.runFor(1100);
+        await checkBadge(page, { visible: false });
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.robysSeason), undefined);
+      }));
       await run(`${name}/normal-motion-still-decoration`, () => visit(browser, "index.html", { reducedMotion: "no-preference" }, page => checkBadge(page)));
       for (const width of [679, 680, 681]) {
         await run(`${name}/menu.html/seasonal-breakpoint/${width}`, () => visit(browser, "menu.html", { width }, page => checkBadge(page)));

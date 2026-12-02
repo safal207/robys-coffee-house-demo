@@ -48,8 +48,8 @@ export function openCounterStore(dbPath) {
     catch (error) { db.exec("ROLLBACK"); throw error; }
   };
   const orderById = id => db.prepare("SELECT * FROM orders WHERE id = ?").get(id);
-  const view = (row, language = "tr") => {
-    const quote = JSON.parse(row.quotes)[language];
+  const view = (row, language = "tr", user) => {
+    const quote = JSON.parse(row.quotes)[user?.role === "cashier" ? "tr" : language];
     return { id: row.id, number: `R-${String(row.sequence).padStart(6, "0")}`, status: row.status,
       version: row.version, createdAt: row.created_at, updatedAt: row.updated_at, paidAt: row.paid_at,
       totalMinor: row.total_minor, currency: "TRY", groups: quote.groups };
@@ -97,7 +97,7 @@ export function openCounterStore(dbPath) {
       if (user) {
         if (user.role === "barista" && row.status === "awaiting_payment") fail(404, "order_not_found");
       } else if (!guestKey || !equalSecret(row.guest_hash, digest(guestKey))) fail(404, "order_not_found");
-      return view(row, language);
+      return view(row, language, user);
     },
     queue(user, language, now) {
       const rows = user.role === "barista"
@@ -106,14 +106,14 @@ export function openCounterStore(dbPath) {
           ...db.prepare("SELECT * FROM orders WHERE status != 'issued' ORDER BY created_at,sequence LIMIT 200").all(),
           ...db.prepare("SELECT * FROM orders WHERE status = 'issued' AND updated_at >= ? ORDER BY updated_at DESC,sequence DESC LIMIT 30").all(now - 24 * 60 * 60 * 1000)
         ].sort((left, right) => left.created_at - right.created_at || left.sequence - right.sequence);
-      return rows.map(row => view(row, language));
+      return rows.map(row => view(row, language, user));
     },
     transition(id, { user, action, version, status, language, now }) {
       return transaction(() => {
         const row = orderById(id);
         if (!row || (user.role === "barista" && row.status === "awaiting_payment")) fail(404, "order_not_found");
         const operation = action === "pay" ? "pay" : status;
-        if (db.prepare("SELECT 1 FROM audit WHERE order_id = ? AND action = ? AND from_version = ?").get(id, operation, version)) return view(row, language);
+        if (db.prepare("SELECT 1 FROM audit WHERE order_id = ? AND action = ? AND from_version = ?").get(id, operation, version)) return view(row, language, user);
         if (row.version !== version) fail(409, "version_conflict");
         const next = action === "pay" ? "preparing" : status;
         const valid = action === "pay" ? row.status === "awaiting_payment"
@@ -124,7 +124,7 @@ export function openCounterStore(dbPath) {
         } else db.prepare("UPDATE orders SET status=?,version=version+1,updated_at=? WHERE id=?").run(next, now, id);
         db.prepare("INSERT INTO audit(order_id,action,from_version,at,actor_id,actor_username,actor_role) VALUES(?,?,?,?,?,?,?)")
           .run(id, operation, version, now, user.id, user.username, user.role);
-        return view(orderById(id), language);
+        return view(orderById(id), language, user);
       });
     }
   };

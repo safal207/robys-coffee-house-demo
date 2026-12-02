@@ -82,13 +82,13 @@ test("every drink/dessert/flavor × quantity1/2 retains composition and prices t
         assert.equal(decoded.language, language, label);
         const sourceQuote = quoteOrderTicket(decoded.ticket, language);
         const builtQuote = renderBuiltTicket(mockElement(null, "section"), decoded.ticket, language, { cashier: true });
-        for (const quote of [sourceQuote, builtQuote]) {
+        for (const [quote, itemLanguage] of [[sourceQuote, language], [builtQuote, "tr"]]) {
           assert.equal(quote.totalMinor, expectedTotalMinor, label);
           const pair = quote.groups.find(entry => entry.items.length === 2);
           assert.equal(pair.lineTotalMinor, expectedPairMinor, label);
           const namedDrink = pair.items.find(entry => entry.id === product.id);
-          assert.equal(namedDrink.name, product.item.name[language], label);
-          assert.equal(namedDrink.variantName, variant?.name[language] ?? "", label);
+          assert.equal(namedDrink.name, product.item.name[itemLanguage], label);
+          assert.equal(namedDrink.variantName, variant?.name[itemLanguage] ?? "", label);
         }
       }
       const changed = updateOrderGroupQuantity(restoredDraft, group.id, quantity === 1 ? 2 : 1, productIds);

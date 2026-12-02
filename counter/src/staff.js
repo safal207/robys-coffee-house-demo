@@ -92,7 +92,9 @@ function renderQueue() {
       top.append(node("span", "order-number", `№ ${order.number}`), badge);
       const preview = order.groups.flatMap(group => group.items.map(item => `${item.quantity * group.quantity} × ${item.name}`)).join(" · ");
       const bottom = node("div", "order-card-bottom"); bottom.append(node("span", "time", `${t("created")} ${time(order.createdAt)}`), node("strong", "", money(order.totalMinor)));
-      button.append(top, node("span", "order-preview", preview), bottom);
+      const orderPreview = node("span", "order-preview", preview);
+      orderPreview.lang = session.user.role === "cashier" ? "tr" : language;
+      button.append(top, orderPreview, bottom);
       button.addEventListener("click", () => chooseOrder(order)); cards.append(button);
     }
     section.append(sections[key].length ? cards : node("p", "empty-queue", t(empty))); fragment.append(section);
@@ -122,6 +124,7 @@ function renderDetail() {
     const entry = node("li", "group"); const heading = node("div", "group-heading");
     heading.append(node("strong", "", `${t("group")} ${index + 1} · ×${group.quantity}`), node("span", "", money(group.lineTotalMinor)));
     const items = node("ul", "group-items");
+    items.lang = session.user.role === "cashier" ? "tr" : language;
     group.items.forEach(item => { const row = node("li", "", `${item.quantity * group.quantity} × ${item.name}`); if (item.variantName) row.append(node("span", "variant", item.variantName)); items.append(row); });
     entry.append(heading, items); groups.append(entry);
   });

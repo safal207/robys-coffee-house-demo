@@ -54,11 +54,7 @@ const report = {
 const persist = () => writeFileSync(join(output, "report.json"), JSON.stringify(report, null, 2) + "\n");
 const stored = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
 const expectedFamily = [{ id: "brew-hot:milk", quantity: 1 }, { id: "food:sesame-simit", quantity: 1 }];
-const names = {
-  tr: { milk: "Süt", simit: "Susamlı Simit", lime: "Cool Lime", macaron: "Makaron" },
-  en: { milk: "Milk", simit: "Sesame Simit", lime: "Cool Lime", macaron: "Macaron" },
-  ru: { milk: "Молоко", simit: "Симит с кунжутом", lime: "Cool Lime", macaron: "Макарон" }
-};
+const cashierNames = { milk: "Süt", simit: "Susamlı Simit", latte: "Caffè Latte", lime: "Cool Lime", macaron: "Makaron" };
 const sortLines = lines => [...lines].sort((a, b) => a.id.localeCompare(b.id, "en"));
 
 async function contextFor(browser, width) {
@@ -195,6 +191,7 @@ async function verifyQrAndCashier(page, context, language, expectedTotal, expect
     await cashier.locator("#cashier-ticket .order-ticket-line").first().waitFor();
     assert.equal(await cashier.locator("html").getAttribute("lang"), language);
     assert.equal((await cashier.locator(".order-ticket-total strong").textContent()).trim(), `${expectedTotal} ₺`);
+    assert.equal(await cashier.locator(".order-ticket-item-name:not([lang=tr])").count(), 0);
     const lines = await cashier.locator(".order-ticket-item-name").allTextContents();
     assert.equal(lines.length, expectedNames.length);
     for (const name of expectedNames) assert.ok(lines.some(line => line.includes(name)), `Cashier includes ${name}`);
@@ -240,7 +237,7 @@ const languages = (process.env.ROBYS_BUILT_LANGUAGES ?? "tr,en,ru").split(",");
 const collisionCount = Number(process.env.ROBYS_BUILT_COLLISIONS ?? 10);
 assert.ok(selected.length > 0 && selected.every(name => ["chromium", "firefox", "webkit"].includes(name)), "Known browser engines required");
 assert.ok(widths.length > 0 && widths.every(width => Number.isSafeInteger(width) && width >= 320), "Valid viewport widths required");
-assert.ok(languages.length > 0 && languages.every(language => Object.hasOwn(names, language)), "Known languages required");
+assert.ok(languages.length > 0 && languages.every(language => ["tr", "en", "ru"].includes(language)), "Known languages required");
 assert.ok(Number.isSafeInteger(collisionCount) && collisionCount >= 0, "A nonnegative integer collision count is required");
 try {
   for (const [engine, type] of Object.entries({ chromium, firefox, webkit }).filter(([name]) => selected.includes(name))) {
@@ -263,7 +260,7 @@ try {
             await page.locator("#menu-cart-dialog[open]").waitFor(); await waitLines(page, expectedFamily);
             assert.equal(await page.locator(".menu-cart-bump").isVisible(), false, "Unrelated orders have no offer");
             const canonicalRevision = await verifyCanonical(page, expectedFamily);
-            const qr = await verifyQrAndCashier(page, context, language, 95, [names[language].milk, names[language].simit], `${engine}-${language}-${width}-family`);
+            const qr = await verifyQrAndCashier(page, context, language, 95, [cashierNames.milk, cashierNames.simit], `${engine}-${language}-${width}-family`);
             await clearCart(page); await page.close();
             return { width, language, removedCookie: true, exactLines: expectedFamily, canonicalRevision, clearedAfterQr: true, ...qr };
           });
@@ -271,7 +268,6 @@ try {
             const page = await context.newPage(); await openMenu(page, language);
             await page.locator('[data-product-id="hot-coffee:caffe-latte"] .full-menu-item-media').click();
             await page.locator("#menu-product-dialog[open]").waitFor();
-            const coffeeName = await page.locator("#menu-product-title").innerText();
             await page.locator("#menu-add-to-cart").click();
             await page.locator("#menu-cart-dialog[open]").waitFor();
             await waitLines(page, [{ id: "hot-coffee:caffe-latte", quantity: 1 }]);
@@ -295,14 +291,13 @@ try {
             const action = await checkout.boundingBox();
             assert.ok(action.y >= 0 && action.y + action.height <= (await page.viewportSize()).height + 1, "The next-step action is reachable");
             await page.locator("#menu-cart-dialog").screenshot({ path: join(output, `${engine}-${language}-${width}-cart-ready.png`) });
-            const sweetName = await offer.locator("strong").innerText();
             await offer.locator("button").click();
             await page.waitForFunction(() => document.querySelector("#menu-cart-dialog-total")?.textContent.trim() === "210 ₺");
             assert.equal(await page.locator(".menu-cart-bump").isVisible(), false, "A drink and dessert need no further extra");
             assert.equal(await checkout.evaluate(button => button === document.activeElement), true, "Adding an extra returns focus to the next step");
             await page.locator(".menu-cart-line").first().locator(".menu-cart-step").last().click();
             await page.waitForFunction(() => document.querySelector("#menu-cart-dialog-total")?.textContent.trim() === "390 ₺");
-            const qr = await verifyQrAndCashier(page, context, language, 390, [coffeeName, sweetName], `${engine}-${language}-${width}-ready`);
+            const qr = await verifyQrAndCashier(page, context, language, 390, [cashierNames.latte, cashierNames.macaron], `${engine}-${language}-${width}-ready`);
             await clearCart(page);
             await page.locator('[data-product-id="desserts:cookie"] .full-menu-item-media').click();
             await page.locator("#menu-product-dialog[open]").waitFor();
@@ -341,7 +336,7 @@ try {
             await waitLines(page, drink);
             const canonicalRevision = await verifyCanonical(page, drink);
             await offer.waitFor();
-            const qr = await verifyQrAndCashier(page, context, language, 190, [names[language].lime], `${engine}-${language}-${width}-promo`);
+            const qr = await verifyQrAndCashier(page, context, language, 190, [cashierNames.lime], `${engine}-${language}-${width}-promo`);
             const feed = await context.newPage();
             await feed.goto(`${origin}/menu-feed.html?view=feed&lang=${language}`, { waitUntil: "domcontentloaded" });
             await feed.locator("#menu-cart-trigger").click();
@@ -358,8 +353,8 @@ try {
             await feed.locator("#menu-cart-trigger").click();
             await feed.locator("#menu-cart-dialog[open]").waitFor();
             await verifyCanonical(feed, paired);
-            const bumpQr = await verifyQrAndCashier(feed, context, language, 220, [names[language].lime, names[language].macaron], `${engine}-${language}-${width}-bump`);
-            await feed.getByRole("article", { name: names[language].macaron, exact: true }).locator(".menu-cart-remove").click();
+            const bumpQr = await verifyQrAndCashier(feed, context, language, 220, [cashierNames.lime, cashierNames.macaron], `${engine}-${language}-${width}-bump`);
+            await feed.getByRole("article", { name: { tr: "Makaron", en: "Macaron", ru: "Макарон" }[language], exact: true }).locator(".menu-cart-remove").click();
             await feedAdd.waitFor();
             await waitLines(feed, drink);
             await offer.waitFor();

@@ -117,7 +117,8 @@ export function checkoutErrorMessage(error, language = "tr") {
 export function renderTicketContent(root, ticket, language = "tr", { cashier = false, cashierUrl } = {}) {
   const lang = Object.hasOwn(checkoutCopy, language) ? language : "tr";
   const copy = checkoutCopy[lang];
-  const quote = quoteOrderTicket(ticket, lang);
+  const itemLanguage = cashier ? "tr" : lang;
+  const quote = quoteOrderTicket(ticket, itemLanguage);
   root.replaceChildren();
   root.lang = lang;
   const heading = element(cashier ? "h1" : "h2", "order-ticket-title", cashier ? copy.cashierTitle : copy.title);
@@ -133,7 +134,9 @@ export function renderTicketContent(root, ticket, language = "tr", { cashier = f
   for (const group of quote.groups) {
     const row = element("li", "order-ticket-line");
     const name = group.items.map((item) => `${item.quantity > 1 ? `${item.quantity} × ` : ""}${item.name}${item.variantName ? ` · ${item.variantName}` : ""}`).join(" + ");
-    row.append(element("strong", "order-ticket-item-name", `${group.quantity} × ${name}`),
+    const itemName = element("strong", "order-ticket-item-name", `${group.quantity} × ${name}`);
+    itemName.lang = itemLanguage;
+    row.append(itemName,
       element("span", "order-ticket-line-price", money(group.lineTotalMinor, lang)));
     list.append(row);
   }

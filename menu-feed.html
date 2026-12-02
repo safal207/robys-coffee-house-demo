@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- menu startup modules -->
   <link rel="modulepreload" href="menu-catalog.js?v=3132b4dc1273" />
-  <link rel="modulepreload" href="menu-feed.js?v=c25c1ac558ce" />
-  <script type="module" src="menu-feed.js?v=c25c1ac558ce"></script>
+  <link rel="modulepreload" href="menu-feed.js?v=dc8b7251c22b" />
+  <script type="module" src="menu-feed.js?v=dc8b7251c22b"></script>
   <!-- /menu startup modules -->
   <meta name="description" content="Roby's menüsünü bir akış gibi keşfet. Kahve, tatlı ve eşleşmeleri kaydır, seç ve siparişine ekle." />
   <meta name="theme-color" content="#241c1b" />
@@ -14,8 +14,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types robys-pwa" />
   <link rel="canonical" href="https://safal207.github.io/robys-coffee-house-demo/menu-feed.html" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="menu-runtime.css?v=4ba3cebf5c09" />
+  <link rel="stylesheet" href="menu-runtime.css?v=e9fd864c7f44" />
   <link rel="stylesheet" href="menu-feed.css?v=05335301d165" />
+  <script src="seasonal-theme.js?v=32f872908399"></script>
   <title>Fotoğraflı Menü · Roby's Coffee House</title>
 </head>
 <body class="feed-page">
@@ -40,6 +41,7 @@
       <div class="feed-intro-note"><span aria-hidden="true">↓</span><p data-copy="hint">Kaydır, beğendiğini siparişine ekle.</p></div>
     </aside>
     <section class="feed-column" aria-labelledby="feed-title">
+      <p class="robys-seasonal-mark" data-seasonal-mark="new-year"><span class="robys-seasonal-icon" aria-hidden="true"></span><span lang="tr" data-season="new-year">Mutlu yıllar!</span><span lang="en" data-season="new-year">Happy New Year!</span><span lang="ru" data-season="new-year">С Новым годом!</span></p>
       <div class="feed-tools">
         <nav class="feed-view-switch" aria-label="Menu view / Menü görünümü / Вид меню"><a href="menu-feed.html?view=feed" data-menu-view="feed" aria-current="page" data-copy="photoView">Akış</a><a href="menu-grid.html?view=grid" data-menu-view="grid" data-copy="gridView">Fotoğraf</a><a href="menu.html?view=list" data-menu-view="list" data-copy="listView">Liste</a><button type="button" class="menu-sound-toggle" aria-label="Ses / Sound / Звук" title="Ses / Sound / Звук" aria-pressed="false">♪</button></nav>
         <div class="feed-heading"><h2 id="feed-title" data-copy="feedTitle">Fotoğraflı menü</h2><span id="feed-counter"></span></div>

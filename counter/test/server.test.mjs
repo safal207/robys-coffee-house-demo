@@ -239,20 +239,28 @@ test("guest isolation, ticket idempotency, concurrent retries and conflicts disc
 
 test("only cashier acknowledges payment; queues hide unpaid orders from barista", async t => {
   const f = await fixture(t), cashier = await f.login("cashier"), barista = await f.login("barista");
-  const created = await f.create(), id = created.order.id;
+  const ticket = makeTicket();
+  const created = await f.create(ticket), id = created.order.id;
+  const turkishGroups = quoteOrderTicket(ticket, "tr").groups;
   assert.equal((await f.api("/queue")).status, 401);
-  assert.equal((await f.api("/queue", { auth: cashier })).body.orders.length, 1);
+  const cashierQueue = await f.api("/queue?lang=ru", { auth: cashier });
+  assert.equal(cashierQueue.body.orders.length, 1);
+  assert.deepEqual(cashierQueue.body.orders[0].groups, turkishGroups);
+  assert.deepEqual((await f.api(`/orders/${id}?lang=en`, { auth: cashier })).body.order.groups, turkishGroups);
   assert.deepEqual((await f.api("/queue", { auth: barista })).body.orders, []);
   assert.equal((await f.api(`/orders/${id}`, { auth: barista })).status, 404);
   assert.equal((await f.api(`/orders/${id}/pay`, { method: "POST", body: { version: 1 }, guestKey: created.guestKey })).status, 401);
   assert.equal((await f.api(`/orders/${id}/pay`, { method: "POST", auth: barista, body: { version: 1 } })).status, 403);
   assert.equal((await f.api(`/orders/${id}/status`, { method: "POST", auth: cashier, body: { version: 1, status: "ready" } })).status, 409);
-  const paid = await f.api(`/orders/${id}/pay`, { method: "POST", auth: cashier, body: { version: 1 } });
+  const paid = await f.api(`/orders/${id}/pay?lang=ru`, { method: "POST", auth: cashier, body: { version: 1 } });
   assert.equal(paid.status, 200);
   assert.equal(paid.body.order.status, "preparing");
   assert.equal(paid.body.order.version, 2);
+  assert.deepEqual(paid.body.order.groups, turkishGroups);
   assert.equal(typeof paid.body.order.paidAt, "number");
-  assert.equal((await f.api("/queue", { auth: barista })).body.orders[0].id, id);
+  const baristaOrder = (await f.api("/queue?lang=ru", { auth: barista })).body.orders[0];
+  assert.equal(baristaOrder.id, id);
+  assert.deepEqual(baristaOrder.groups, quoteOrderTicket(ticket, "ru").groups);
   assert.equal((await f.api(`/orders/${id}`, { guestKey: created.guestKey })).body.order.status, "preparing");
 });
 
@@ -289,7 +297,10 @@ test("orders, immutable quotes, sessions and audit survive restart; reprovisioni
   const paid = await f.api(`/orders/${created.order.id}/pay?lang=en`, { method: "POST", auth, body: { version: 1 } });
   await f.stop();
   await f.start();
-  assert.deepEqual((await f.api(`/orders/${created.order.id}?lang=en`, { guestKey: created.guestKey })).body.order, paid.body.order);
+  const cashierOrder = (await f.api(`/orders/${created.order.id}?lang=en`, { auth })).body.order;
+  assert.deepEqual(cashierOrder, paid.body.order);
+  const guestOrder = (await f.api(`/orders/${created.order.id}?lang=en`, { guestKey: created.guestKey })).body.order;
+  assert.deepEqual(guestOrder, { ...paid.body.order, groups: quoteOrderTicket(created.ticket, "en").groups });
   assert.equal((await f.api("/session", { auth })).status, 200);
   assert.equal((await f.create(created.ticket, created.guestKey)).status, 200);
   assert.equal((await f.api(`/orders/${created.order.id}/pay`, { method: "POST", auth, body: { version: 1 } })).body.order.version, 2);
@@ -507,7 +518,7 @@ test("committed creation and payment survive discarded HTTP response bodies acro
   assert.equal(observed.body.order.status, "preparing");
   const repeated = await f.api(path, { method: "POST", auth: cashierB, body: { version: 1 } });
   assert.equal(repeated.status, 200);
-  assert.deepEqual(repeated.body.order, observed.body.order);
+  assert.deepEqual(repeated.body.order, { ...observed.body.order, groups: quoteOrderTicket(ticket, "tr").groups });
   assert.equal(observed.body.order.version, 2);
   assert.equal(observed.body.order.totalMinor, retry.order.totalMinor);
   const db = new DatabaseSync(f.dbPath);

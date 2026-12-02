@@ -1,5 +1,5 @@
 import { decodeOrderTicket } from "./order-ticket.js";
-import { checkoutCopy, checkoutErrorMessage, renderTicketContent } from "./order-checkout.js?v=bc8d0193d64b";
+import { checkoutCopy, checkoutErrorMessage, renderTicketContent } from "./order-checkout.js?v=6bc75ae7c65e";
 
 const root = document.querySelector("#cashier-ticket");
 const print = document.querySelector("#cashier-print");
