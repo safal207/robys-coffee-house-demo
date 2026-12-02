@@ -1627,6 +1627,26 @@ try {
       modes: ["feed", "grid", "list"], searchLanguageCategoryPreserved: true, qrTotal: 110, gridPreferenceAndReload: true });
     await context.close();
   }
+  for (const [mode, path] of [["list", "menu.html"], ["grid", "menu-grid.html"]]) {
+    const context = await browser.newContext({ viewport: { width: 320, height: 900 }, ignoreHTTPSErrors: true, serviceWorkers: "block" });
+    await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    const page = await context.newPage();
+    await page.goto(`${origin}/${path}?view=${mode}&lang=en`);
+    await waitForMenuMode(page, mode);
+    const links = page.locator('.menu-share-card a[href^="https://search.google.com/local/"]');
+    const english = ["Read Google reviews", "Write a Google review"];
+    assert.deepEqual(await links.allTextContents(), english, `${mode}: review links on direct entry`);
+    for (const [language, labels] of [
+      ["ru", ["Читать отзывы Google", "Оставить отзыв в Google"]],
+      ["tr", ["Google Yorumlarını Gör", "Google'da Yorum Yap"]],
+      ["en", english]
+    ]) {
+      await page.locator(`.lang-button[data-lang="${language}"]`).click();
+      assert.deepEqual(await links.allTextContents(), labels, `${mode}/${language}: review links after switch`);
+    }
+    report.cases.push({ case: "review-link-languages", mode, result: "PASS" });
+    await context.close();
+  }
   for (const [width, language, columns] of [[320,"tr",2],[390,"ru",2],[760,"en",2],[761,"en",3],[1199,"tr",3],[1200,"ru",4],[1280,"en",4]]) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce", ignoreHTTPSErrors: true, serviceWorkers: "block" });
     await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
