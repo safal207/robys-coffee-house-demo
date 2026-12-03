@@ -1,8 +1,42 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { verifyMenuStabilityLegacyWorker } from "./menu-stability-cache-proof.mjs";
 
-const baseUrl = process.env.BASE_URL ?? "http://127.0.0.1:4173";
+// Own the loopback origin so the test can disconnect the service worker itself.
+async function startProbeOrigin() {
+  const child = spawn("python3", ["-u", "-c", [
+    "from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer",
+    "with ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler) as server:",
+    "    print(server.server_port, flush=True)",
+    "    server.serve_forever()"
+  ].join("\n")], {
+    cwd: fileURLToPath(new URL("../", import.meta.url)),
+    stdio: ["ignore", "pipe", "inherit"]
+  });
+  const lines = createInterface({ input: child.stdout });
+  const exited = once(child, "exit");
+  const stop = async () => {
+    if (child.pid && child.exitCode === null && child.signalCode === null) child.kill();
+    await exited;
+  };
+  try {
+    const [port] = await Promise.race([
+      once(lines, "line", { signal: AbortSignal.timeout(10000) }),
+      exited.then(([code, signal]) => { throw new Error(`Offline fixture exited before binding: ${code ?? signal}`); })
+    ]);
+    assert.match(port, /^[1-9][0-9]{0,4}$/, "Offline fixture must report its bound port");
+    return { baseUrl: `http://127.0.0.1:${port}`, stop };
+  } catch (error) {
+    await stop().catch(() => {});
+    throw error;
+  } finally {
+    lines.close();
+  }
+}
 
 async function waitForServiceWorker(context, timeout = 30000) {
   const existing = context.serviceWorkers()[0];
@@ -29,12 +63,15 @@ const browser = await chromium.launch({
 const context = await browser.newContext();
 const page = await context.newPage();
 const browserMessages = [];
+let origin;
 
 page.on("console", (message) => browserMessages.push(`${message.type()}: ${message.text()}`));
 page.on("pageerror", (error) => browserMessages.push(`pageerror: ${error.message}`));
 
 try {
   await verifyMenuStabilityLegacyWorker(browser);
+  origin = await startProbeOrigin();
+  const { baseUrl } = origin;
   await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
   const legacyCacheIsolation = await page.evaluate(async () => {
     const cacheName = "robys-test-legacy-smart-choice-v40";
@@ -102,7 +139,14 @@ try {
   assert.equal(onlineMissing?.status(), 404, "Online missing URL must keep its HTTP status");
 
   await context.setOffline(true);
-  await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
+  await origin.stop();
+  await assert.rejects(
+    () => fetch(`${baseUrl}/index.html`, { signal: AbortSignal.timeout(3000) }),
+    (error) => error.cause?.code === "ECONNREFUSED",
+    "The owned origin must be unreachable independently of Playwright's offline option"
+  );
+  const offlineHome = await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
+  assert.equal(offlineHome?.fromServiceWorker(), true, "Offline home must come from the installed worker");
   await page.locator(".hero-actions a[href='menu.html']").waitFor({ state: "visible", timeout: 15000 });
   assert.equal(
     await page.locator(".android-app-section, .mobile-install-section, a[download$='.apk'], link[rel='manifest']").count(),
@@ -113,6 +157,7 @@ try {
     const original = `${baseUrl}/missing-offline-check/deep?lang=${lang}`;
     const missing = await page.goto(original, { waitUntil: "domcontentloaded" });
     assert.equal(missing?.status(), 503, "Unknown offline route must return 503");
+    assert.equal(missing?.fromServiceWorker(), true, "The offline page must come from the installed worker");
     await page.locator(`h1 [data-error-lang="${lang}"]`).waitFor({ state: "visible" });
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
     assert.equal(await page.locator(`h1 [data-error-lang="${lang}"]`).textContent(), heading);
@@ -191,6 +236,7 @@ try {
   assert.deepEqual(fatalMessages, [], `Browser emitted fatal offline errors: ${JSON.stringify(fatalMessages)}`);
   console.log("✅ Offline browser gate passed: cached homepage, family reveal, menu search, feed/photo-grid navigation and Smart Choice remain usable without an install offer.");
 } finally {
+  await origin?.stop();
   await context.setOffline(false).catch(() => {});
   await context.close();
   await browser.close();
