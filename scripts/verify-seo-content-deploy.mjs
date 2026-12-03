@@ -101,25 +101,9 @@ assert(landingData.hasMap === enrichedMapUrl, "CONTENT-001", "Structured map URL
 const landingHtml = pages[0].html;
 assert(landingHtml.includes(profile.streetAddress), "CONTENT-001", "Visible street address disappeared");
 assert(landingHtml.includes(`${profile.locality} / ${profile.region}`), "CONTENT-001", "Visible locality/region disappeared");
-assert((landingHtml.match(new RegExp(profile.displayHours.replace(/[.*+?^${}()|[\]\\]/g, "\\assert(landingData.hasMap === profile.mapUrl, "CONTENT-001", "Structured map URL changed");
-
-const landingHtml = pages[0].html;
-assert(landingHtml.includes(profile.streetAddress), "CONTENT-001", "Visible street address disappeared");
-assert(landingHtml.includes(`${profile.locality} / ${profile.region}`), "CONTENT-001", "Visible locality/region disappeared");
 assert((landingHtml.match(new RegExp(profile.displayHours.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 3, "CONTENT-001", "Opening hours are not visible in all key locations");
 assert(landingHtml.includes(profile.instagramHandle), "CONTENT-001", "Visible Instagram handle disappeared");
 assert((`${pages[0].html}\n${pages[1].html}`.match(new RegExp(profile.instagramUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 3, "CONTENT-001", "Instagram destination count regressed");
-assert((`${pages[0].html}\n${pages[1].html}`.match(new RegExp(profile.mapUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 4, "CONTENT-001", "Map destination count regressed");"), "g")) ?? []).length >= 3, "CONTENT-001", "Opening hours are not visible in all key locations");
-assert(landingHtml.includes(profile.instagramHandle), "CONTENT-001", "Visible Instagram handle disappeared");
-assert((`${pages[0].html}\n${pages[1].html}`.match(new RegExp(profile.instagramUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\assert(landingData.hasMap === profile.mapUrl, "CONTENT-001", "Structured map URL changed");
-
-const landingHtml = pages[0].html;
-assert(landingHtml.includes(profile.streetAddress), "CONTENT-001", "Visible street address disappeared");
-assert(landingHtml.includes(`${profile.locality} / ${profile.region}`), "CONTENT-001", "Visible locality/region disappeared");
-assert((landingHtml.match(new RegExp(profile.displayHours.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 3, "CONTENT-001", "Opening hours are not visible in all key locations");
-assert(landingHtml.includes(profile.instagramHandle), "CONTENT-001", "Visible Instagram handle disappeared");
-assert((`${pages[0].html}\n${pages[1].html}`.match(new RegExp(profile.instagramUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 3, "CONTENT-001", "Instagram destination count regressed");
-assert((`${pages[0].html}\n${pages[1].html}`.match(new RegExp(profile.mapUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 4, "CONTENT-001", "Map destination count regressed");"), "g")) ?? []).length >= 3, "CONTENT-001", "Instagram destination count regressed");
 const mapReferences = `${pages[0].html}\n${pages[1].html}`.replaceAll("&amp;", "&");
 assert(mapReferences.split(enrichedMapUrl).length - 1 >= 4, "CONTENT-001", "Map destination count regressed");
 
