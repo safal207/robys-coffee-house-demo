@@ -124,7 +124,7 @@ const CORE_ASSETS = [
   "./src/products/quick-v1/menu-v1/food--three-cheese-croissant-256.webp",
   "./src/products/family-sets-v1/kids-box-kinder-v1.webp",
   "./menu-grid.html",
-  "./menu-grid.css",
+  "./menu-grid.css?v=583f61640f41",
   "./menu-grid-merchandising.js?v=8b17ef6b6534",
   "./menu-grid-prepaint.js?v=ce7b3f7dbe68",
   "./qa-enhancements.js?v=8df5423c5835",
@@ -287,6 +287,9 @@ async function cachedResponse(request) {
     url.pathname.endsWith("/menu-feed-viewer.js") ||
     url.pathname.endsWith("/menu-view-mode.js") ||
     url.pathname.endsWith("/menu-feed.css") ||
+    url.pathname.endsWith("/menu-grid.css") ||
+    url.pathname.endsWith("/menu-grid-merchandising.js") ||
+    url.pathname.endsWith("/menu-grid-prepaint.js") ||
     url.pathname.endsWith("/menu-share-entry.js") ||
     url.pathname.endsWith("/menu-share-entry.css") ||
     url.pathname.endsWith("/menu-order-ui.js") ||

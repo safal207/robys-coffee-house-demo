@@ -700,6 +700,7 @@ serviceWorker = synchronizeServiceWorker(
 );
 for (const [filePath, revision] of [
   [MENU_STYLESHEET_FILE, menuStylesRevision],
+  ["menu-grid.css", revisionFor("menu-grid.css")],
   ["menu-grid-prepaint.js", revisionFor("menu-grid-prepaint.js")],
   ["menu-grid-merchandising.js", revisionFor("menu-grid-merchandising.js")],
   ["social-offer.js", socialOfferRevision],

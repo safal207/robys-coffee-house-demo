@@ -300,3 +300,14 @@ test("all menu surfaces present feed, photos and list in the requested order", (
   for (const file of ["menu-grid.html", "menu-grid.css", "menu-grid-prepaint.js", "menu-grid-merchandising.js"]) assert.ok(sw.includes(`./${file}`));
   assert.match(sw, /if \(isMenuGrid\) return cachedPage\("menu-grid.html"\)/);
 });
+
+
+test("grid CSS, merchandising and prepaint cannot use a stale cached revision", () => {
+  const sw = readFileSync("sw-core-v64.js", "utf8");
+  const exact = sw.slice(sw.indexOf("const requiresExactRevision"), sw.indexOf("if (requiresExactRevision)"));
+  for (const asset of ["menu-grid.css", "menu-grid-merchandising.js", "menu-grid-prepaint.js"]) {
+    assert.ok(exact.includes(`url.pathname.endsWith("/${asset}")`), asset);
+    assert.match(sw, new RegExp(`"\\./${asset.replaceAll(".", "\\.")}\\?v=[a-f0-9]{12}"`));
+  }
+  assert.match(sw, /if \(requiresExactRevision\) \{\s*return cache\.match\(request\)/);
+});
