@@ -294,6 +294,26 @@ test('family photo and offline checks retain their relevant component owners', (
   }
 });
 
+test('reviewdog and combo video cache changes have exact owners and fail closed for unknown neighbors', () => {
+  const cases = [
+    ['.github/workflows/reviewdog.yml', 'qa-registry'],
+    ['scripts/test-combo-video-cache.mjs', 'offline-cache']
+  ];
+  for (const [path, owner] of cases) {
+    const plan = impactPlan(graph, [path]);
+    assert.deepEqual(plan.directComponents, [owner], path);
+    assert.deepEqual(plan.unmappedPaths, [], path);
+    assert.doesNotThrow(() => assertMappedPlan(plan));
+    assert.ok(plan.selectedChecks.includes('source-contracts'), path);
+    assert.ok(plan.selectedChecks.includes('security-contracts'), path);
+  }
+  for (const path of ['.github/workflows/reviewdog-unregistered.yml', 'scripts/test-combo-video-cache-unregistered.mjs']) {
+    const plan = impactPlan(graph, [path]);
+    assert.deepEqual(plan.unmappedPaths, [path]);
+    assert.throws(() => assertMappedPlan(plan), /Plan has unmapped changed paths/);
+  }
+});
+
 test('Playwright prerequisites select their actual browser consumers without application or Lighthouse fanout', () => {
   const pipeline = ['source-contracts', 'security-contracts', 'menu-feed-browser', 'home-navigation-browser',
     'product-reveal-browser', 'smart-cart-browser', 'discover-deck-browser', 'test-design-fixes-browser', 'adversarial-browser', 'menu-nutrition-browser'];

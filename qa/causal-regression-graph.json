@@ -638,6 +638,7 @@
         "menu-pwa.js",
         "scripts/verify-offline-browser.mjs",
         "scripts/test-menu-catalog-revision.mjs",
+        "scripts/test-combo-video-cache.mjs",
         "offline.css",
         "refresh.html"
       ],
@@ -728,6 +729,7 @@
       "paths": [
         "AGENTS.md",
         ".github/pull_request_template.md",
+        ".github/workflows/reviewdog.yml",
         "docs/codex-environment.md",
         "docs/qa/premium-repair-2026-09-05.md",
         "docs/qa/2026-10-28-pairing-video.md",
