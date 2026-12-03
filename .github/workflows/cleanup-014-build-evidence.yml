@@ -12,11 +12,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      CANDIDATE_SHA: 36155d6bf4c671ec9383df9094f725e9a31c3339
+      CANDIDATE_SHA: 3051f1b00d5b3bbd6bc6e89f45e1b426df524fe4
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 36155d6bf4c671ec9383df9094f725e9a31c3339
+          ref: 3051f1b00d5b3bbd6bc6e89f45e1b426df524fe4
           persist-credentials: false
       - name: Bind exact source revision
         run: |
@@ -93,3 +93,42 @@ jobs:
           path: ${{ runner.temp }}/robys-evidence/
           retention-days: 7
           if-no-files-found: error
+
+  lighthouse:
+    needs: build
+    if: github.ref == 'refs/heads/staging/robys-cleanup-014-build'
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [mobile, desktop]
+    env:
+      LHCI_VERSION: "0.15.1"
+      LIGHTHOUSE_ENFORCE: "true"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 3051f1b00d5b3bbd6bc6e89f45e1b426df524fe4
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "3051f1b00d5b3bbd6bc6e89f45e1b426df524fe4"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/ensure-lighthouse-ffprobe.mjs
+      - run: npm run build
+      - run: npm run integrity:generate && npm run verify:integrity
+      - run: npm run verify:media
+      - run: node scripts/run-lighthouse-profile.mjs "${{ matrix.profile }}"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lighthouse-cart-entry-${{ matrix.profile }}-${{ github.run_id }}
+          path: |
+            .lighthouseci/
+            lighthouse/reports/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
