@@ -1,4 +1,4 @@
-const CACHE_VERSION = "robys-offline-v64-20260910-menu-truth-e5807aabe54b-pairing-css-882faab929d1-menu-share-4f662e6b236a-menu-feed-4141ac4e06df-quick-order-74261c25cbc9-coffee-paths-e0e89349a2f4-halloween-a4409c9e6351-home-navigation-7bb013338abc-family-menu-75947c63bb80-occasion-combos-91b4354cb872-custom-pair-ec427343bd86-menu-css-102e729b9428-shared-order-social-offer-cf339e8c8777-20260922-web-only-20260923-share-v4-f9eabd6dd869-b7b8c4df73db-96b566c9731e";
+const CACHE_VERSION = "robys-offline-v64-20260910-menu-truth-e5807aabe54b-pairing-css-882faab929d1-menu-share-4f662e6b236a-menu-feed-4141ac4e06df-quick-order-74261c25cbc9-coffee-paths-e0e89349a2f4-halloween-a4409c9e6351-home-navigation-7bb013338abc-family-menu-75947c63bb80-occasion-combos-91b4354cb872-custom-pair-ec427343bd86-menu-css-102e729b9428-error-pages-v1-shared-order-social-offer-cf339e8c8777-20260922-web-only-20260923-share-v4-f9eabd6dd869-b7b8c4df73db-96b566c9731e";
 const MENU_SHARE_PRODUCTS = {"pairing-offers--cool-lime-macaron-pairing":"pairing-offers:cool-lime-macaron-pairing","hot-coffee--espresso":"hot-coffee:espresso","brew-hot--filter-coffee":"brew-hot:filter-coffee","cold-coffee--iced-filter-coffee":"cold-coffee:iced-filter-coffee","refreshers--cool-lime":"refreshers:cool-lime","herbal-tea--beauty-tea-floral-white-tea":"herbal-tea:beauty-tea-floral-white-tea","desserts--san-sebastian-cheesecake":"desserts:san-sebastian-cheesecake","food--three-cheese-croissant":"food:three-cheese-croissant","pairing-offers--iced-san-sebastian-pairing":"pairing-offers:iced-san-sebastian-pairing","hot-coffee--americano":"hot-coffee:americano","brew-hot--turkish-coffee":"brew-hot:turkish-coffee","cold-coffee--iced-americano":"cold-coffee:iced-americano","refreshers--berry-hibiscus":"refreshers:berry-hibiscus","herbal-tea--tahiti-tea-hibiscus-lemongrass":"herbal-tea:tahiti-tea-hibiscus-lemongrass","desserts--lotus-cheesecake":"desserts:lotus-cheesecake","food--nutella-croissant":"food:nutella-croissant","hot-coffee--espresso-macchiato":"hot-coffee:espresso-macchiato","brew-hot--black-tea":"brew-hot:black-tea","cold-coffee--iced-caffe-latte":"cold-coffee:iced-caffe-latte","refreshers--mango-passionfruit":"refreshers:mango-passionfruit","herbal-tea--maroc-tea-mint-green-tea":"herbal-tea:maroc-tea-mint-green-tea","desserts--raspberry-cheesecake":"desserts:raspberry-cheesecake","food--white-cheese-baguette-sandwich":"food:white-cheese-baguette-sandwich","hot-coffee--cortado":"hot-coffee:cortado","brew-hot--hot-chocolate":"brew-hot:hot-chocolate","cold-coffee--flavoured-iced-caffe-latte":"cold-coffee:flavoured-iced-caffe-latte","refreshers--berry-lemonade":"refreshers:berry-lemonade","herbal-tea--relax-tea-lavender-rooibos":"herbal-tea:relax-tea-lavender-rooibos","desserts--chocolate-cake":"desserts:chocolate-cake","food--beef-sirloin-baguette-sandwich":"food:beef-sirloin-baguette-sandwich","hot-coffee--flat-white":"hot-coffee:flat-white","brew-hot--milk":"brew-hot:milk","cold-coffee--iced-mocha":"cold-coffee:iced-mocha","refreshers--pineapple-berry":"refreshers:pineapple-berry","herbal-tea--balance-tea-detox-green-tea":"herbal-tea:balance-tea-detox-green-tea","desserts--almond-tart":"desserts:almond-tart","food--sesame-simit":"food:sesame-simit","hot-coffee--cappuccino":"hot-coffee:cappuccino","brew-hot--salep":"brew-hot:salep","cold-coffee--white-chocolate-mocha":"cold-coffee:white-chocolate-mocha","refreshers--summer-pine":"refreshers:summer-pine","desserts--cake-roll":"desserts:cake-roll","hot-coffee--caramel-cappuccino":"hot-coffee:caramel-cappuccino","brew-hot--chai-tea-latte":"brew-hot:chai-tea-latte","cold-coffee--caffe-latte-frappe":"cold-coffee:caffe-latte-frappe","refreshers--tropical-mango":"refreshers:tropical-mango","desserts--mosaic-cake":"desserts:mosaic-cake","hot-coffee--caffe-latte":"hot-coffee:caffe-latte","cold-coffee--milkshake":"cold-coffee:milkshake","refreshers--strawberry-lime":"refreshers:strawberry-lime","desserts--tiramisu":"desserts:tiramisu","hot-coffee--chocolate-cookie-latte":"hot-coffee:chocolate-cookie-latte","refreshers--yuzu-popcorn":"refreshers:yuzu-popcorn","desserts--brownie":"desserts:brownie","hot-coffee--cinnamon-latte":"hot-coffee:cinnamon-latte","desserts--savoury-cookie":"desserts:savoury-cookie","hot-coffee--caramel-latte":"hot-coffee:caramel-latte","desserts--cookie":"desserts:cookie","hot-coffee--vanilla-latte":"hot-coffee:vanilla-latte","desserts--macaron":"desserts:macaron","hot-coffee--hazelnut-latte":"hot-coffee:hazelnut-latte","hot-coffee--caffe-mocha":"hot-coffee:caffe-mocha","hot-coffee--white-chocolate-mocha":"hot-coffee:white-chocolate-mocha"};
 const MENU_IMAGE_ASSETS = [
   "./src/products/menu-v1/brew-hot--black-tea.webp",
@@ -132,6 +132,8 @@ const CORE_ASSETS = [
   "./menu.html",
   "./discover.html",
   "./404.html",
+  "./offline.html",
+  "./error-pages.js",
   "./offline.css",
   "./pwa-pairing-fix.js?v=web-only-20260923-1",
   "./pwa.js?v=web-only-20260923-1",
@@ -367,17 +369,21 @@ async function navigationResponse(request) {
     url.pathname === `${scopePath}experience/index.html`;
   const isHome = url.pathname === scopePath || url.pathname === `${scopePath}index.html`;
 
+  let network;
   try {
-    const network = await fetch(request);
-    if (network.ok) {
-      if (isMenu || isMenuFeed || isMenuGrid || isCashier || isDiscover || isSmartChoice || isExperience || isHome) {
+    network = await fetch(request);
+  } catch {
+    // Only a failed network request may use an offline page.
+  }
+  if (network) {
+    if (network.ok && (isMenu || isMenuFeed || isMenuGrid || isCashier || isDiscover || isSmartChoice || isExperience || isHome)) {
+      // A cache write failure must not replace a real HTTP response.
+      try {
         const cache = await caches.open(CACHE_VERSION);
         cache.put(request, network.clone()).catch(() => {});
-      }
-      return network;
+      } catch { /* Network response remains authoritative. */ }
     }
-  } catch {
-    // Fall through to a deterministic cached page.
+    return network;
   }
 
   if (isMenu) return cachedPage("menu.html");
@@ -395,7 +401,16 @@ async function navigationResponse(request) {
   if (isSmartChoice) return cachedPage("smart-choice/index.html");
   if (isExperience) return cachedPage("experience/index.html");
   if (isHome) return cachedPage("index.html");
-  return cachedPage("404.html");
+  const fallback = await cachedPage("offline.html");
+  const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" };
+  if (fallback.type === "error") {
+    return new Response("Service Unavailable", { status: 503, headers });
+  }
+  // The static fallback also works at the project URL without JavaScript.
+  // Adapt only its own root-relative attributes to the actual worker scope
+  // (including root-based local test servers and nested failed navigations).
+  const html = (await fallback.text()).replaceAll('="/robys-coffee-house-demo/', '="' + scopePath);
+  return new Response(html, { status: 503, statusText: "Service Unavailable", headers });
 }
 
 self.addEventListener("fetch", (event) => {

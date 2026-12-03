@@ -98,6 +98,9 @@ try {
   assert.deepEqual(uncachedFamilyPhotos, [],
     "All family photos must be precached before the panel is first revealed");
 
+  const onlineMissing = await page.goto(`${baseUrl}/missing-online-check`, { waitUntil: "domcontentloaded" });
+  assert.equal(onlineMissing?.status(), 404, "Online missing URL must keep its HTTP status");
+
   await context.setOffline(true);
   await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
   await page.locator(".hero-actions a[href='menu.html']").waitFor({ state: "visible", timeout: 15000 });
@@ -106,9 +109,18 @@ try {
     0,
     "Cached homepage must not revive the install offer"
   );
-  await page.goto(`${baseUrl}/missing-offline-check`, { waitUntil: "domcontentloaded" });
-  await page.locator(".offline-code").waitFor({ state: "visible", timeout: 15000 });
-  assert.match(await page.locator("h1").textContent(), /Нет интернета/i);
+  for (const [lang, heading] of [["tr", "Bağlantı yok"], ["en", "You're offline"], ["ru", "Нет подключения"]]) {
+    const original = `${baseUrl}/missing-offline-check/deep?lang=${lang}`;
+    const missing = await page.goto(original, { waitUntil: "domcontentloaded" });
+    assert.equal(missing?.status(), 503, "Unknown offline route must return 503");
+    await page.locator(`h1 [data-error-lang="${lang}"]`).waitFor({ state: "visible" });
+    assert.equal(await page.locator("html").getAttribute("lang"), lang);
+    assert.equal(await page.locator(`h1 [data-error-lang="${lang}"]`).textContent(), heading);
+    assert.equal(await page.locator("h1 span:visible").count(), 1);
+    const menuLink = new URL(await page.locator("[data-error-menu]").getAttribute("href"), original);
+    assert.equal(menuLink.href, `${baseUrl}/menu.html?lang=${lang}`);
+    assert.equal(await page.locator("[data-error-retry]").getAttribute("href"), original);
+  }
 
   await page.goto(`${baseUrl}/menu.html?view=list`, { waitUntil: "domcontentloaded" });
   await page.locator("#menu-root > *").first().waitFor({ state: "visible", timeout: 15000 });

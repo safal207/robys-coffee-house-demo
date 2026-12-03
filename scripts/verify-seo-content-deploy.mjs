@@ -101,7 +101,7 @@ assert(landingHtml.includes(profile.instagramHandle), "CONTENT-001", "Visible In
 assert((`${pages[0].html}\n${pages[1].html}`.match(new RegExp(profile.instagramUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 3, "CONTENT-001", "Instagram destination count regressed");
 assert((`${pages[0].html}\n${pages[1].html}`.match(new RegExp(profile.mapUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 4, "CONTENT-001", "Map destination count regressed");
 
-for (const file of ["index.html", "menu.html", "404.html", "robots.txt", "sitemap.xml", ".nojekyll"]) {
+for (const file of ["index.html", "menu.html", "404.html", "offline.html", "error-pages.js", "robots.txt", "sitemap.xml", ".nojekyll"]) {
   assert(existsSync(file) && statSync(file).isFile(), "DEPLOY-001", `Missing deploy file ${file}`);
 }
 const buildMarkers = pages.map((page) => meta(page.html, "robys-build"));
@@ -118,7 +118,15 @@ assert(sitemap.includes(`<loc>${profile.siteUrl}</loc>`), "DEPLOY-001", "Landing
 assert(sitemap.includes(`<loc>${profile.menuUrl}</loc>`), "DEPLOY-001", "Menu missing from sitemap");
 const notFound = readFileSync("404.html", "utf8");
 assert(meta(notFound, "robots").split(",").map((token) => token.trim().toLowerCase()).includes("noindex"), "DEPLOY-001", "404 page must remain noindex");
-assert(notFound.includes('href="index.html"') || notFound.includes(`href="${profile.siteUrl}"`), "DEPLOY-001", "404 recovery URL changed");
+const projectPath = new URL(profile.siteUrl).pathname;
+for (const [file, html] of [["404.html", notFound], ["offline.html", readFileSync("offline.html", "utf8")]]) {
+  assert(meta(html, "robots").split(",").map(token => token.trim().toLowerCase()).includes("noindex"), "DEPLOY-001", file + " must be noindex");
+  assert(html.includes(`href="${projectPath}menu.html"`) && html.includes(`href="${projectPath}"`), "DEPLOY-001", file + " recovery links must target this project");
+  assert(html.includes(`src="${projectPath}error-pages.js"`), "DEPLOY-001", file + " local error script missing");
+  for (const lang of ["tr", "en", "ru"]) assert(html.includes(`data-error-lang="${lang}"`), "DEPLOY-001", file + " missing " + lang);
+}
+assert(notFound.includes("404 · NOT FOUND"), "DEPLOY-001", "404 must not be presented as offline");
+assert(readFileSync("offline.html", "utf8").includes("OFFLINE · ROBY'S"), "DEPLOY-001", "Offline page must remain distinct");
 
 for (const [id, minimum] of [["SEO-001", 8], ["CONTENT-001", 7], ["DEPLOY-001", 7]]) dashboardGate(id, minimum);
 
