@@ -197,21 +197,30 @@ async function verifyQrAndCashier(page, context, language, expectedTotal, expect
   try {
     await cashier.goto(decoded.data, { waitUntil: "domcontentloaded" });
     await cashier.locator("#cashier-ticket .order-ticket-line").first().waitFor();
-    // The companion renderer deliberately switches staff-facing tickets to TR,
-    // while the customer's QR preview remains in their selected language.
+    // UI locale follows the QR initially and remains explicitly selectable.
     await cashier.locator(".cashier-turkish-note").waitFor();
-    await cashier.waitForFunction(() => document.documentElement.lang === "tr"
-      && document.querySelector('[data-cashier-language="tr"]')?.getAttribute("aria-pressed") === "true");
-    assert.equal(await cashier.locator("html").getAttribute("lang"), "tr");
-    assert.equal((await cashier.locator(".order-ticket-total strong").textContent()).trim(), `${expectedTotal} ₺`);
-    const lines = await cashier.locator(".order-ticket-item-name").allTextContents();
-    assert.equal(lines.length, expectedCashierNames.length);
-    for (const name of expectedCashierNames) assert.ok(lines.some(line => line.includes(name)), `Turkish cashier includes ${name}`);
-    assert.equal(await cashier.locator(".order-ticket-error").count(), 0);
+    const itemNames = cashier.locator(".order-ticket-item-name");
+    async function assertCashierLocale(locale) {
+      await cashier.waitForFunction(lang => document.documentElement.lang === lang
+        && document.querySelector(`[data-cashier-language="${lang}"]`)?.getAttribute("aria-pressed") === "true", locale);
+      await cashier.waitForFunction(names => {
+        const labels = Array.from(document.querySelectorAll(".order-ticket-item-name"));
+        return labels.length === names.length && labels.every(label => label.lang === "tr")
+          && names.every(name => labels.some(label => label.textContent.includes(name)));
+      }, expectedCashierNames);
+      assert.equal((await cashier.locator(".order-ticket-total strong").textContent()).trim(), `${expectedTotal} ₺`);
+      assert.equal(await cashier.locator(".order-ticket-error").count(), 0);
+    }
+    await assertCashierLocale(language);
+    for (const locale of ["ru", "en", "tr", language]) {
+      await cashier.locator(`[data-cashier-language="${locale}"]`).click();
+      await assertCashierLocale(locale);
+    }
+    const lines = await itemNames.allTextContents();
     await cashier.screenshot({ path: join(output, `${id}-cashier.png`) });
     await checkout.screenshot({ path: join(output, `${id}-checkout.png`) });
     return { total: expectedTotal, decodedQrMatchesCashierLink: true, guestLanguage: language,
-      guestLines, cashierLanguage: "tr", cashierLines: lines };
+      guestLines, cashierLanguage: language, cashierLines: lines };
   } finally {
     await cashier.close();
     await checkout.locator(".order-checkout-close").click();

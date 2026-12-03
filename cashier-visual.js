@@ -7,19 +7,14 @@ import { feedProducts } from "./src/menu-feed-model.js";
 const products = feedProducts(menuCategories);
 const photos = new Map(products.map(product => [product.id, product.image]));
 const root = document.querySelector("#cashier-ticket");
-const trButton = document.querySelector('[data-cashier-language="tr"]');
-if (root && trButton) {
+if (root) {
   const note = document.createElement("p");
   note.className = "cashier-turkish-note";
   note.lang = "tr";
   note.textContent = "Kasiyer görünümü · Türkçe sipariş özeti";
   document.querySelector(".cashier-header")?.append(note);
   function showTurkish() {
-    // An old customer QR may encode RU/EN. It must not set the staff language.
-    if (trButton.getAttribute("aria-pressed") !== "true") {
-      trButton.click();
-      return;
-    }
+    // Keep the selected interface language; only order item names use TR.
     let quote;
     try {
       const decoded = decodeOrderTicket(location.hash.slice(1));
@@ -29,6 +24,13 @@ if (root && trButton) {
     if (rows.length !== quote.groups.length) return;
     for (const [index, group] of quote.groups.entries()) {
       const row = rows[index];
+      const label = row.querySelector(".order-ticket-item-name");
+      if (label) {
+        const name = group.items.map(item => `${item.quantity > 1 ? `${item.quantity} × ` : ""}${item.name}${item.variantName ? ` · ${item.variantName}` : ""}`).join(" + ");
+        label.lang = "tr";
+        const text = `${group.quantity} × ${name}`;
+        if (label.textContent !== text) label.textContent = text;
+      }
       if (row.querySelector(".cashier-order-thumbs")) continue;
       const thumbs = document.createElement("div");
       thumbs.className = "cashier-order-thumbs";
@@ -48,7 +50,7 @@ if (root && trButton) {
       if (thumbs.childElementCount) row.prepend(thumbs);
     }
   }
-  // Re-rendering on a new QR/hash must preserve TR and remove stale photographs.
+  // Re-rendering on a new QR/hash or locale switch refreshes names and photos.
   const observer = new MutationObserver(() => showTurkish());
   observer.observe(root, { childList: true });
   window.addEventListener("hashchange", () => queueMicrotask(showTurkish));

@@ -40,7 +40,7 @@ test("personal additions preserve the shared draft and Turkish cashier quote wit
   assert.equal(tr.totalMinor, 37000);
 });
 
-test("all three menu views install the optional visual cart and cashier stays Turkish", () => {
+test("all three menu views install the optional visual cart and cashier item names stay Turkish without forcing the UI locale", () => {
   for (const htmlName of ["menu.html", "menu-grid.html", "menu-feed.html"]) {
     const html = readFileSync(htmlName, "utf8");
     assert.match(html, /<script type="module" src="taste-cart-entry\.js\?v=1"><\/script>/);
@@ -52,10 +52,13 @@ test("all three menu views install the optional visual cart and cashier stays Tu
   }
   const cashier = readFileSync("cashier.html", "utf8");
   const runtime = readFileSync("cashier-visual.js", "utf8");
-  assert.match(cashier, /cashier-visual\.js\?v=1/);
-  assert.match(cashier, /cashier-visual\.css\?v=1/);
+  assert.match(cashier, /cashier-visual\.js\?v=2/);
+  assert.match(cashier, /cashier-visual\.css\?v=2/);
   assert.match(runtime, /quoteOrderTicket\(decoded\.ticket, "tr"\)/);
-  assert.match(runtime, /trButton\.click\(\)/);
+  assert.doesNotMatch(runtime, /trButton\.click\(\)/);
+  assert.match(runtime, /label\.lang = "tr"/);
+  assert.match(runtime, /label\.textContent = text/);
+  assert.doesNotMatch(readFileSync("cashier-visual.css", "utf8"), /\.cashier-language\s*\{[^}]*display\s*:\s*none/);
   assert.match(runtime, /photos\.get\(item\.id\)/);
   assert.doesNotMatch(runtime, /\bfetch\s*\(/);
 });
