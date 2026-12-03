@@ -43,7 +43,7 @@ test("personal additions preserve the shared draft and Turkish cashier quote wit
 test("all three menu views install the optional visual cart and cashier item names stay Turkish without forcing the UI locale", () => {
   for (const htmlName of ["menu.html", "menu-grid.html", "menu-feed.html"]) {
     const html = readFileSync(htmlName, "utf8");
-    assert.match(html, /<script type="module" src="taste-cart-entry\.js\?v=1"><\/script>/);
+    assert.match(html, /<script type="module" src="taste-cart-entry\.js\?v=2"><\/script>/);
     assert.match(html, /menu-runtime\.css\?v=[a-f0-9]{12}/);
     assert.doesNotMatch(html, /rel="stylesheet" href="taste-cart\.css/);
     if (htmlName === "menu.html") assert.equal((html.match(/<link rel="stylesheet"/g) || []).length, 1);

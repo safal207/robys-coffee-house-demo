@@ -13,7 +13,6 @@ if (dialog) {
     } catch { retry += 1; /* Another opening retries a new URL after an offline failure. */ }
     finally { pending = false; }
   }
-  new MutationObserver(() => { if (dialog.open) void load(); })
-    .observe(dialog, { attributes: true, attributeFilter: ["open"] });
-  if (dialog.open) void load();
+  new MutationObserver(load).observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  void load();
 }
