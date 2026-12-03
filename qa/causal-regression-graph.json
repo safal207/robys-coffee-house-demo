@@ -87,6 +87,7 @@
         "src/seasonal-theme.ts",
         "seasonal-theme.js",
         "src/.parts/**",
+        "scripts/verify-pairing-cta-static.mjs",
         "src/qa.js",
         "qa-enhancements.js"
       ],
@@ -602,7 +603,10 @@
       "paths": [
         "qa/business-profile.json",
         "map-live.css",
-        "scripts/verify-ios-route-webkit.mjs"
+        "scripts/verify-ios-route-webkit.mjs",
+        "qa/reyhan-client-handoff.md",
+        "scripts/test-reyhan-handoff.mjs",
+        "scripts/verify-critical-user-journeys.mjs"
       ],
       "dependsOn": [
         "build"

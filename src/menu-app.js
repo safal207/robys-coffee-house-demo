@@ -874,6 +874,7 @@ function translateStaticPage() {
   const skipLink = document.querySelector(".skip-link[data-localized]");
   if (skipLink) skipLink.textContent = skipLink.dataset[language] ?? skipLink.dataset.tr;
   document.querySelectorAll("[data-menu-feed]").forEach(link => { link.textContent = link.dataset[language] ?? link.dataset.tr; });
+  document.querySelectorAll(".menu-share-card a[data-localized]").forEach(link => { link.textContent = localized(link.dataset); });
 
   document.querySelectorAll("[data-menu-copy]").forEach((element) => {
     const key = element.dataset.menuCopy;
