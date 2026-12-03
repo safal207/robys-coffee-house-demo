@@ -20,7 +20,7 @@ const combinedAppOwnership = {
   'menu-feedback.css': ['menu-view'],
   'menu-feedback.js': ['menu-view'],
   'scripts/lighthouse-comment.mjs': ['qa-registry'],
-  'scripts/test-menu-feed-browser.mjs': ['menu-list', 'menu-feed'],
+  'scripts/test-menu-feed-browser.mjs': ['menu-list', 'menu-feed', 'dessert-story'],
   'scripts/test-menu-feed-viewer-entry.mjs': ['feed-social'],
   'scripts/test-menu-feed.mjs': ['menu-feed'],
   'scripts/test-menu-feedback.mjs': ['menu-view'],
@@ -166,6 +166,65 @@ test('combined app inputs have narrow owners and preserve their actual menu and 
   assert.deepEqual(impactPlan(graph, [unknownFocus]).unmappedPaths, [unknownFocus]);
   const unknown = 'src/menu-feedback-unregistered.js';
   assert.deepEqual(impactPlan(graph, [...Object.keys(combinedAppOwnership), unknown]).unmappedPaths, [unknown]);
+});
+
+
+test('Dessert Stories ownership maps exact source and CI paths to real browser and visual evidence', () => {
+  const storyInputs = [
+    '.github/workflows/dessert-story-contract.yml',
+    'dessert-story.css',
+    'scripts/test-dessert-story-browser.mjs',
+    'scripts/test-dessert-story.mjs',
+    'src/dessert-story.js',
+    'src/dessert-story-loader.js'
+  ];
+  for (const path of storyInputs) {
+    const plan = impactPlan(graph, [path]);
+    assert.deepEqual(plan.directComponents, ['dessert-story'], path);
+    assert.deepEqual(plan.unmappedPaths, [], path);
+    assert.doesNotThrow(() => assertMappedPlan(plan), path);
+    for (const checkId of ['source-contracts', 'security-contracts', 'menu-feed-browser']) {
+      assert.ok(plan.selectedChecks.includes(checkId), path + ': ' + checkId);
+    }
+    for (const checkId of ['dessert-story-browser', 'visual-baseline', 'ios-route-webkit']) {
+      assert.ok(plan.externalChecks.includes(checkId), path + ': ' + checkId);
+    }
+    assert.ok(plan.impactedJourneys.includes('dessert-story-four-frames'), path);
+  }
+  // Reviewed PR #527 paths and this registry repair. The list is intentionally
+  // explicit: an unknown sibling must remain unmapped rather than pass by glob.
+  const reviewedPrPaths = [
+    '.github/workflows/dessert-story-contract.yml', 'dessert-story.css',
+    'integrity-manifest.json', 'menu-feed.html', 'menu-grid.html', 'menu.html',
+    'scripts/test-dessert-story-browser.mjs', 'scripts/test-dessert-story.mjs',
+    'scripts/test-menu-feed-browser.mjs', 'scripts/verify-ios-route-webkit.mjs', 'src/dessert-story.js',
+    'src/dessert-story-loader.js', 'src/products/menu-v1/desserts--almond-tart.webp',
+    'sw-core-v64.js', 'qa/causal-regression-graph.json',
+    'scripts/test-causal-regression-pipeline.mjs'
+  ];
+  const wholePr = impactPlan(graph, reviewedPrPaths);
+  assert.deepEqual(wholePr.unmappedPaths, []);
+  assert.doesNotThrow(() => assertMappedPlan(wholePr));
+  for (const checkId of ['dessert-story-browser', 'visual-baseline', 'ios-route-webkit']) {
+    assert.ok(wholePr.externalChecks.includes(checkId), checkId);
+  }
+  const check = graph.checks.find(item => item.id === 'dessert-story-browser');
+  assert.equal(check.execution, 'existing-workflow');
+  assert.equal(check.workflow, '.github/workflows/dessert-story-contract.yml');
+  assert.equal(check.command, 'node scripts/test-dessert-story-browser.mjs');
+  assert.deepEqual(check.browsers, ['chromium']);
+  const workflow = readFileSync(new URL('../.github/workflows/dessert-story-contract.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /run: node --test scripts\/test-dessert-story\.mjs/);
+  assert.match(workflow, /run: node scripts\/test-dessert-story-browser\.mjs/);
+  for (const unknown of [
+    'src/dessert-story-unregistered.js',
+    'scripts/test-dessert-story-unregistered.mjs',
+    '.github/workflows/dessert-story-unregistered.yml'
+  ]) {
+    const rejected = impactPlan(graph, [unknown]);
+    assert.deepEqual(rejected.unmappedPaths, [unknown], unknown);
+    assert.throws(() => assertMappedPlan(rejected), /unmapped changed paths/);
+  }
 });
 
 test('planning refuses missing ownership before publishing its execution matrix', () => {
@@ -389,7 +448,8 @@ test('adopted setup workflows and canonical iOS assertions retain narrow ownersh
     assert.deepEqual(result.unmappedPaths, []);
   }
   const routeAssertions = impactPlan(graph, ['scripts/verify-ios-route-webkit.mjs']);
-  assert.deepEqual(routeAssertions.directComponents, ['business-profile']);
+  assert.deepEqual(routeAssertions.directComponents, ['business-profile', 'dessert-story']);
+  assert.ok(routeAssertions.impactedJourneys.includes('dessert-story-four-frames'));
   assert.ok(routeAssertions.impactedJourneys.includes('business-directions'));
   assert.ok(routeAssertions.externalChecks.includes('ios-route-webkit'));
   assert.equal(routeAssertions.impactedComponents.includes('browser-prerequisites'), false);
