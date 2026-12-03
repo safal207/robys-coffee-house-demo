@@ -1,0 +1,73 @@
+name: CLEANUP-014 isolated build evidence
+on:
+  push:
+    branches: [staging/robys-cleanup-014-build]
+    paths: ['.github/workflows/cleanup-014-build-evidence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/staging/robys-cleanup-014-build'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CANDIDATE_SHA: fd82d3e35ff48921b5c59e9f0257afb9be0e6cb7
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: fd82d3e35ff48921b5c59e9f0257afb9be0e6cb7
+          persist-credentials: false
+      - name: Bind exact source revision
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          mkdir -p "$RUNNER_TEMP/robys-evidence"
+          git rev-parse HEAD > "$RUNNER_TEMP/robys-evidence/source-sha.txt"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        id: install
+        run: npm ci --no-audit --no-fund
+      - name: Ensure FFmpeg tooling
+        run: node scripts/ensure-lighthouse-ffprobe.mjs
+      - name: Build from source
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee "$RUNNER_TEMP/robys-evidence/build.log"
+      - name: Generate and verify integrity
+        run: |
+          set -o pipefail
+          npm run integrity:generate 2>&1 | tee "$RUNNER_TEMP/robys-evidence/integrity-generate.log"
+          npm run verify:integrity 2>&1 | tee "$RUNNER_TEMP/robys-evidence/integrity-check.log"
+          git diff --binary HEAD > "$RUNNER_TEMP/robys-evidence/generated-before-check.patch"
+      - name: Full source regression
+        run: |
+          set -o pipefail
+          npm run check 2>&1 | tee "$RUNNER_TEMP/robys-evidence/check.log"
+      - name: Security contracts
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          set -o pipefail
+          npm run verify:security 2>&1 | tee "$RUNNER_TEMP/robys-evidence/security.log"
+      - name: Verify final build repeatability
+        run: |
+          npm run verify:integrity
+          git diff --binary HEAD > "$RUNNER_TEMP/robys-evidence/generated-after-check.patch"
+          cmp "$RUNNER_TEMP/robys-evidence/generated-before-check.patch" "$RUNNER_TEMP/robys-evidence/generated-after-check.patch"
+          test -z "$(git ls-files --others --exclude-standard)"
+      - name: Capture generated diff and status even on failure
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/robys-evidence"
+          git status --porcelain=v1 > "$RUNNER_TEMP/robys-evidence/status.txt"
+          git diff --binary HEAD > "$RUNNER_TEMP/robys-evidence/observed.patch"
+          git diff --stat HEAD > "$RUNNER_TEMP/robys-evidence/diffstat.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cleanup-014-build-${{ github.run_id }}
+          path: ${{ runner.temp }}/robys-evidence/
+          retention-days: 7
+          if-no-files-found: error
