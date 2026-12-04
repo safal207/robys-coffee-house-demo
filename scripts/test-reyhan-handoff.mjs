@@ -37,3 +37,13 @@ test("homepage: photo menu is the first and primary hero action", () => {
   assert.ok(hero.includes('href="smart-choice/" data-smart-choice-entry'));
   assert.ok(html.includes("maps?q=Roby%27s%20Coffee%20House"));
 });
+
+test("mobile menu feed preserves the same exact café destination as the homepage", () => {
+  const section = readFileSync("menu-feed.html", "utf8").match(/<nav class="feed-cafe-links"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(section, "menu feed should expose café links");
+  const route = section.match(/href="([^"]+)"/g)?.find(link => link.includes("google.com/maps/dir/"));
+  assert.ok(route, "menu feed should expose a Google Maps route");
+  const url = new URL(route.slice(6, -1).replaceAll("&amp;", "&"));
+  assert.equal(url.searchParams.get("destination_place_id"), placeId);
+  assert.equal(url.searchParams.get("travelmode"), "driving");
+});
