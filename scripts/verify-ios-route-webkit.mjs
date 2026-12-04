@@ -93,9 +93,27 @@ async function verifyPage(pathname) {
     assert(loaded, `${pathname}: required stylesheet did not load: ${stylesheet}`);
   }
   if (pathname === "menu.html") {
-    assert.equal(await page.locator('link[rel="stylesheet"]').count(), 1, "menu must load its sole reviewed blocking CSS bundle");
-    assert.equal(await page.locator('link[rel="stylesheet"]').getAttribute("href"), menuStylesUrl,
-      "menu must load the exact revision of all nine ordered source stylesheets");
+    // The source still has exactly one parser-blocking stylesheet, proven by
+    // verifyMenuStylesBundle above. Dessert Stories appends its optional CSS
+    // from an ES module. Match that single reviewed enhancement explicitly:
+    // unknown, duplicate or unexpected stylesheets must keep failing closed.
+    const loadedStylesheetHrefs = await page.locator('link[rel="stylesheet"]').evaluateAll(
+      links => links.map(link => link.getAttribute("href"))
+    );
+    const storyStylesUrl = new URL("dessert-story.css", localUrl).href;
+    const initialStyles = loadedStylesheetHrefs.includes(storyStylesUrl)
+      ? [menuStylesUrl, storyStylesUrl] : [menuStylesUrl];
+    assert.deepEqual(loadedStylesheetHrefs, initialStyles,
+      "menu may load only the reviewed bundle and the optional on-visible story CSS");
+    const almondTart = page.locator('.full-menu-item[data-product-id="desserts:almond-tart"]');
+    await almondTart.scrollIntoViewIfNeeded();
+    await page.locator('.dessert-story-open').waitFor({state:"visible",timeout:12000});
+    assert.deepEqual(await page.locator('link[rel="stylesheet"]').evaluateAll(
+      links => links.map(link => link.getAttribute("href"))
+    ), [menuStylesUrl, storyStylesUrl],
+      "visible tart must load the optional stylesheet after intersection");
+    assert.equal(await page.locator('link[rel="stylesheet"][href^="'+MENU_STYLESHEET_FILE+'"]').count(), 1,
+      "menu must retain exactly one blocking reviewed bundle");
     const delivered = await page.request.get(new URL(menuStylesUrl, localUrl).href);
     assert.equal(delivered.status(), 200, "menu stylesheet response must succeed");
     assert.deepEqual(await delivered.body(), menuStylesInputs.bundleBytes, "WebKit must receive the byte-identical reviewed menu cascade");
@@ -105,8 +123,11 @@ async function verifyPage(pathname) {
     await page.locator(".hero-actions [data-smart-choice-entry]").waitFor({ state: "attached" });
     const heroPrimary = page.locator(".hero-actions .button-primary");
     assert.equal(await heroPrimary.count(), 1, "enhanced hero must have exactly one primary CTA");
-    assert.equal(await heroPrimary.getAttribute("href"), "smart-choice/", "enhanced hero primary CTA must route to Smart Choice");
-    assert.equal(await heroPrimary.getAttribute("target"), null, "Smart Choice must stay in the current customer journey");
+    assert.equal(await heroPrimary.getAttribute("href"), "menu.html", "enhanced hero primary CTA must open the digital menu");
+    assert.equal(await heroPrimary.getAttribute("target"), null, "the digital menu must stay in the current customer journey");
+    const smartChoiceSecondary = page.locator(".hero-actions .button-ghost[data-smart-choice-entry]");
+    assert.equal(await smartChoiceSecondary.count(), 1, "Smart Choice must remain available as an optional secondary action");
+    assert.equal(await smartChoiceSecondary.getAttribute("href"), "smart-choice/", "optional Smart Choice route must remain functional");
     const pairing = page.locator('.hero-actions a[href="menu.html#pairing-offers"]');
     assert.equal(await pairing.count(), 1, "enhancement must retain the direct pairing CTA");
     assert.equal(await pairing.getAttribute("target"), null, "pairing CTA must stay in the current customer journey");
@@ -179,7 +200,7 @@ try {
     "utf8"
   );
 
-  console.log("✅ iOS WebKit route gate passed: styled hero offers Smart Choice and direct pairings; every named route CTA opens a non-blank Google Maps driving route.");
+  console.log("✅ iOS WebKit route gate passed: styled hero prioritizes the menu and retains optional Smart Choice and direct pairings; every named route CTA opens a non-blank Google Maps driving route.");
 } finally {
   await context.tracing.stop({ path: `${evidenceDir}/ios-route-trace.zip` });
   await context.close();

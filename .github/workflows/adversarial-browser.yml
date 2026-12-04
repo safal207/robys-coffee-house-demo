@@ -147,16 +147,7 @@ jobs:
           fi
       - name: Run offline website probe
         if: ${{ hashFiles('scripts/verify-offline-browser.mjs') != '' && steps.offline_scope.outputs.run_offline == 'true' }}
-        env:
-          BASE_URL: http://127.0.0.1:4173
         run: |
-          python3 -m http.server 4173 --bind 127.0.0.1 > .artifacts/offline-server.log 2>&1 &
-          for attempt in {1..30}; do
-            if curl --fail --silent http://127.0.0.1:4173/index.html > /dev/null; then
-              break
-            fi
-            sleep 1
-          done
           set -o pipefail
           node scripts/verify-offline-browser.mjs 2>&1 | tee .artifacts/offline-website.log
       - name: Upload evidence
@@ -168,7 +159,6 @@ jobs:
             .artifacts/adversarial-browser-report.json
             .artifacts/adversarial-browser.log
             .artifacts/offline-website.log
-            .artifacts/offline-server.log
             .artifacts/offline-scope.log
             .artifacts/offline-scope-changed-files.txt
           if-no-files-found: warn

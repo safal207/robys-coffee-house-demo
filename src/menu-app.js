@@ -830,7 +830,7 @@ function renderCategoryNav(focusId = null) {
 function renderMenu() {
   productImageObserver?.takeRecords();
   productImageObserver?.disconnect();
-  menuRoot.replaceChildren();
+  const fragment = document.createDocumentFragment();
   const categories = menuCategories.filter((category) => {
     const matchesCategory = activeCategory === "all" || activeCategory === category.id;
     return matchesCategory && matchesSearch(category);
@@ -840,10 +840,12 @@ function renderMenu() {
   categories.forEach((category) => {
     const section = createCategory(category);
     if (!section) return;
-    menuRoot.append(section);
+    fragment.append(section);
     rendered += 1;
   });
 
+  // One atomic DOM commit avoids intermediate live-tree layout invalidations.
+  menuRoot.replaceChildren(fragment);
   emptyState.hidden = rendered > 0;
   menuRoot.dataset.ready = "true";
   syncMenuCartState();
@@ -872,10 +874,11 @@ function translateStaticPage() {
   const skipLink = document.querySelector(".skip-link[data-localized]");
   if (skipLink) skipLink.textContent = skipLink.dataset[language] ?? skipLink.dataset.tr;
   document.querySelectorAll("[data-menu-feed]").forEach(link => { link.textContent = link.dataset[language] ?? link.dataset.tr; });
+  document.querySelectorAll(".menu-share-card a[data-localized]").forEach(link => { link.textContent = localized(link.dataset); });
 
   document.querySelectorAll("[data-menu-copy]").forEach((element) => {
     const key = element.dataset.menuCopy;
-    if (copy[key]) element.textContent = copy[key];
+    if (copy[key] && element.textContent !== copy[key]) element.textContent = copy[key];
   });
 
   searchInput.setAttribute("aria-label", copy.searchLabel);

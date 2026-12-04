@@ -87,6 +87,31 @@ test("shipped feed matches authored source and content-derived cache revisions",
   assert.match(html, /<noscript>/);
 });
 
+test("taste-wave code and images are isolated from the photo-first critical module", () => {
+  const waveSource = readFileSync("src/menu-taste-wave.js", "utf8");
+  const revision = createHash("sha256").update(waveSource).digest("hex").slice(0, 12);
+  const runtime = readFileSync("menu-feed.js", "utf8");
+  const authored = readFileSync("src/menu-feed.js", "utf8");
+  assert.ok(authored.includes('import("./src/menu-taste-wave.js?v=' + revision + '")'));
+  assert.ok(runtime.includes('import("./src/menu-taste-wave.js?v=' + revision + '")'));
+  assert.ok(!runtime.includes("Curated suggestions reference the existing catalog"));
+  assert.ok(!runtime.includes("taste-wave-theme-label"), "Dialog decorations must be loaded only on chooser intent");
+  const worker = readFileSync("sw-core-v64.js", "utf8");
+  assert.ok(worker.includes(`"./src/menu-taste-wave.js?v=${revision}"`), "Offline chooser keeps an exact revision");
+  assert.ok(worker.includes('url.pathname.endsWith("/src/menu-taste-wave.js")'));
+  assert.ok(authored.includes('tasteWaveTrigger.addEventListener("click", openTasteWaveOnDemand)'));
+  assert.ok(authored.includes('tasteWaveTrigger.removeEventListener("click", openTasteWaveOnDemand)'));
+  assert.ok(authored.includes("tasteWaveTrigger.click()"), "First tap must open the chooser after loading");
+});
+
+test("photo-first entry limits initial off-screen cards without limiting later pagination", () => {
+  const source = readFileSync("src/menu-feed.js", "utf8");
+  assert.ok(source.includes("const pageSize = rendered === 0 ? 4 : 8;"));
+  assert.ok(source.includes("Math.min(rendered + pageSize, filtered.length)"));
+  assert.ok(source.includes("while (rendered <= index) appendPage()"), "Deep links still reach every item");
+  assert.ok(source.includes("rendered < filtered.length) appendPage()"), "Scrolling continues paginated discovery");
+});
+
 test("menu startup discovers exact modules early and optional viewers remain lazy", () => {
   for (const [page, entry] of [["menu.html", "menu-app.js"], ["menu-feed.html", "menu-feed.js"]]) {
     const html = readFileSync(page, "utf8"), head = html.split("</head>")[0];
@@ -182,16 +207,34 @@ for (const [name, file, method] of [["Storage", "order-storage", "loadStorage"],
 test("offline navigation opens the feed and never substitutes another asset revision", async () => {
   for (const scope of ["https://example.test/", "https://example.test/cafe/"]) {
     const cached = new Map([[scope + "menu-feed.html", "FEED"], [scope + "404.html", "NOT_FOUND"],
+      [scope + "offline.html", 'OFFLINE <a href="/robys-coffee-house-demo/menu.html">Menu</a>'],
       [scope + "menu-feed.js?v=current", "CURRENT_JS"], [scope + "menu-feed.css?v=current", "CURRENT_CSS"],
       [scope + "menu-share-entry.js?v=current", "CURRENT_SHARE_JS"], [scope + "menu-share-entry.css?v=current", "CURRENT_SHARE_CSS"]]);
-    const context = { URL, Request, Response, fetch: async () => { throw new Error("offline"); },
+    let networkStatus = null;
+    const context = { URL, Request, Response, fetch: async () => {
+      if (networkStatus === null) throw new Error("offline");
+      return new Response(`ORIGIN_${networkStatus}`, { status: networkStatus });
+    },
       caches: { open: async () => ({ match: async (request, options) => {
         const key = options?.ignoreSearch ? [...cached.keys()].find(key => key.split("?")[0] === request.url.split("?")[0]) : request.url;
         return cached.has(key) ? new Response(cached.get(key)) : undefined;
       } }) }, self: { registration: { scope }, location: { origin: "https://example.test" }, addEventListener() {} } };
     vm.runInNewContext(readFileSync("sw-core-v64.js", "utf8"), context);
     assert.equal(await (await context.navigationResponse(new Request(scope + "menu-feed.html?lang=ru"))).text(), "FEED");
-    assert.equal(await (await context.navigationResponse(new Request(scope + "unknown.html"))).text(), "NOT_FOUND");
+    const assertOffline = async path => {
+      const response = await context.navigationResponse(new Request(scope + path));
+      assert.equal(response.status, 503, `${path}: an offline miss cannot establish a 404`);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal(await response.text(), `OFFLINE <a href="${new URL("menu.html", scope).pathname}">Menu</a>`);
+    };
+    await assertOffline("unknown.html");
+    for (const status of [404, 503]) {
+      networkStatus = status;
+      const response = await context.navigationResponse(new Request(scope + "unknown.html"));
+      assert.equal(response.status, status);
+      assert.equal(await response.text(), `ORIGIN_${status}`, "Keep the original HTTP response authoritative");
+    }
+    networkStatus = null;
     for (const product of products) for (const language of ["tr", "en", "ru"]) {
       const response = await context.navigationResponse(new Request(scope + `share/${language}/${product.id.replace(":", "--")}.html?lang=de&item=unknown&url=https://other.test`));
       assert.equal(response.status, 302);
@@ -200,7 +243,7 @@ test("offline navigation opens the feed and never substitutes another asset revi
       assert.equal(await (await context.navigationResponse(new Request(destination))).text(), "FEED");
     }
     for (const path of ["share/de/desserts--cookie.html", "share/en/unknown.html", "share/en/constructor.html", "share/en/toString.html"]) {
-      assert.equal(await (await context.navigationResponse(new Request(scope + path))).text(), "NOT_FOUND");
+      await assertOffline(path);
     }
     for (const extension of ["js", "css"]) {
       assert.equal(await context.cachedResponse(new Request(scope + `menu-feed.${extension}?v=old`)), undefined);
