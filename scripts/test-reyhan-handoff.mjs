@@ -50,7 +50,7 @@ test("homepage: the approved original visit card and map return without review l
     assert.equal(route.searchParams.get("api"), "1");
     assert.equal(route.searchParams.get("destination"), "Roby's Coffee House Gazipasa");
     assert.equal(route.searchParams.get("travelmode"), "driving");
-    assert.equal(route.searchParams.has("destination_place_id"), false, "visit routes must match the restored block");
+    assert.equal(route.searchParams.get("destination_place_id"), placeId, "all route buttons must still use the same exact café");
   }
   assert.match(html, new RegExp('class="mobile-cta-route"[^>]+destination_place_id=' + placeId + '&travelmode=driving'),
     "the exact-place route in the separate mobile dock must remain unchanged");
