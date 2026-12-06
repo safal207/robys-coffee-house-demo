@@ -72,6 +72,7 @@
       "paths": [
         ".github/workflows/order-reliability.yml",
         "scripts/test-home-navigation-browser.mjs",
+        "scripts/test-home-navigation-cache.mjs",
         "scripts/test-test-design-fixes-browser.mjs",
         "index.html",
         "home-runtime.css",
@@ -952,6 +953,18 @@
       "browsers": [
         "chromium"
       ]
+    },
+    {
+      "id": "home-returning-cache",
+      "label": "Returning visitor: home bundle, exact worker precache and namespace",
+      "kind": "contract",
+      "workflow": ".github/workflows/order-reliability.yml",
+      "command": "node --test scripts/test-home-navigation-cache.mjs",
+      "components": [
+        "home",
+        "offline-cache"
+      ],
+      "execution": "pipeline"
     },
     {
       "id": "home-navigation-browser",
@@ -2033,6 +2046,7 @@
       ],
       "checks": [
         "source-contracts",
+        "home-returning-cache",
         "home-navigation-browser",
         "test-design-fixes-browser",
         "live-smoke"
