@@ -417,7 +417,14 @@ try {
               }),
               heroLinks: [...document.querySelectorAll(".menu-page-hero-copy > .combo-entry-links a")].map(link => {
                 const box = link.getBoundingClientRect();
-                return { id: link.id, href: link.getAttribute("href"), width: box.width, height: box.height };
+                const text = link.firstChild;
+                const range = document.createRange();
+                const splitWords = [...text.textContent.matchAll(/\S+/g)].filter(word => {
+                  range.setStart(text, word.index);
+                  range.setEnd(text, word.index + word[0].length);
+                  return new Set([...range.getClientRects()].map(rect => rect.top)).size > 1;
+                }).map(word => word[0]);
+                return { id: link.id, href: link.getAttribute("href"), width: box.width, height: box.height, splitWords };
               })
             }));
             const viewUrls = initialMenu.viewLinks.map(link => new URL(link.href, page.url()));
@@ -435,6 +442,7 @@ try {
               ["menu-family-trigger", "#menu-family-fallback"]
             ], "The existing combo entries and the distinct With friends route are available without a duplicate feed entry");
             assert.ok([...initialMenu.heroLinks, ...initialMenu.viewLinks].every(link => link.width >= 44 && link.height >= 44), "Every menu view and combo route retains a 44-pixel touch target");
+            assert.deepEqual(initialMenu.heroLinks.flatMap(link => link.splitWords), [], "Narrow combo labels must wrap between words, not through them");
             assert.ok(initialMenu.firstCategoryTop < 600, `First menu category starts at ${initialMenu.firstCategoryTop}px; limit is 600px on narrow screens`);
             if (width === 320 && language === "ru") await page.screenshot({ path: join(output, "menu-hero-320-ru.png") });
             await page.locator("#menu-combos-friends-trigger").click();

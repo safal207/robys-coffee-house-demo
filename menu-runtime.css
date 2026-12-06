@@ -1603,9 +1603,9 @@ body.menu-combos-open{overflow:hidden}
   .menu-page .menu-page-hero-copy>[data-menu-copy="pageLead"]{margin-top:4px;line-height:1.45}
   .menu-view-switch{margin-top:6px;padding:1px}
   .menu-view-switch a{padding-inline:18px;font-size:.78rem}
-  /* Let the number of columns follow the actual text size, not only the viewport. */
-  .menu-page-hero-copy>.combo-entry-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4.08rem),1fr));gap:6px;margin-top:6px}
-  .menu-page-hero-copy>.combo-entry-links .menu-family-link{box-sizing:border-box;justify-content:center;min-width:0;min-height:44px;padding:6px 4px;font-size:.72rem;line-height:1.3;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
+  /* Size the links by their longest word so a narrow row wraps links, not words. */
+  .menu-page-hero-copy>.combo-entry-links{gap:6px;margin-top:6px}
+  .menu-page-hero-copy>.combo-entry-links .menu-family-link{box-sizing:border-box;flex:1 1 min-content;justify-content:center;min-width:44px;max-width:100%;min-height:44px;padding:6px 4px;font-size:.72rem;line-height:1.3;text-align:center;text-wrap:balance;overflow-wrap:break-word}
   .menu-page-hero-copy>[data-choice-help]{margin-top:4px}
   .menu-page .menu-controls{padding-block:8px}
   .menu-page .menu-controls-inner{gap:8px}
