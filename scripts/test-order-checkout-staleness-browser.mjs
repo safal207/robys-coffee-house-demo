@@ -76,7 +76,7 @@ async function verifyTabFallback(browser, engine, language, width) {
     await page.evaluate(initialize, { language });
     await page.evaluate(async ({ original, productIds, language, stale }) => {
       await window.checkout.transactStoredOrderDraft(() => ({ draft: original, applied: true }), new Set(productIds));
-      window.result = await window.checkout.openOrderCheckout({ draft: stale, language, returnFocus: document.querySelector("#launch") });
+      window.result = await window.checkout.openOrderCheckout({ qrEnabled: true, draft: stale, language, returnFocus: document.querySelector("#launch") });
     }, { original, productIds, language, stale: added });
     const state = await page.evaluate(() => window.checkout.getOrderStorageState());
     assert.equal(state.mode, "tab");
@@ -110,7 +110,7 @@ async function verifyTabFallback(browser, engine, language, width) {
     await page.reload();
     await page.evaluate(initialize, { language });
     await page.evaluate(async ({ language, original }) => {
-      window.result = await window.checkout.openOrderCheckout({ draft: original, language, returnFocus: document.querySelector("#launch") });
+      window.result = await window.checkout.openOrderCheckout({ qrEnabled: true, draft: original, language, returnFocus: document.querySelector("#launch") });
     }, { language, original });
     if (language === "ru") {
       assert.equal(await page.locator(".order-ticket-qr").count(), 0, "Memory-only fallback does not invent a recovered order after reload");
@@ -156,7 +156,7 @@ try {
                 .map(item => [`${category.id}:${item.id ?? slug(item.name.en)}`, item])));
             window.orderStorageNotice = module.createOrderStorageNotice({ getLanguage: () => language,
               getProduct: id => products.get(id), validIds: new Set(products.keys()) });
-            window.result = await module.openOrderCheckout({ draft: original, language, returnFocus: document.querySelector("#launch") });
+            window.result = await module.openOrderCheckout({ qrEnabled: true, draft: original, language, returnFocus: document.querySelector("#launch") });
             window.originalTicket = window.result.ticket;
             window.originalTicketText = JSON.stringify(window.originalTicket);
             // Keep real IDB reads/commits, but control delivery of their already
@@ -343,7 +343,7 @@ try {
           await conflict.waitFor({ state: "visible" });
           await page.locator(".order-checkout-close").click();
           await page.evaluate(async ({ original, language }) => {
-            window.result = await window.checkout.openOrderCheckout({ draft: original, language,
+            window.result = await window.checkout.openOrderCheckout({ qrEnabled: true, draft: original, language,
               returnFocus: document.querySelector("#launch") });
           }, { original, language });
           assert.equal(await page.locator(".order-ticket-qr").count(), 0, "An unresolved legacy fork blocks even the first QR");
@@ -394,7 +394,7 @@ try {
           assert.equal(await page.locator(".order-checkout-dialog").count(), 0);
           await page.evaluate(async ({ original, language }) => {
             window.restoreCanonicalCompletions();
-            window.replacementResult = await window.checkout.openOrderCheckout({ draft: original, language,
+            window.replacementResult = await window.checkout.openOrderCheckout({ qrEnabled: true, draft: original, language,
               returnFocus: document.querySelector("#launch") });
             document.querySelector(".order-checkout-actions button").focus();
             window.releaseCanonicalCompletions();

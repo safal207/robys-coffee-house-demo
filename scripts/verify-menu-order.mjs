@@ -188,6 +188,7 @@ for (const mode of ["success", "rejected", "disabled", "edit-success", "edit-sta
   const latestDraft = { groups: [originalGroup, { id: "unrelated" }] };
   const context = {
     productIndex: new Map([[drink.id, drink]]), selectedProductId: drink.id,
+    isEditablePairDrink: product => product === drink, drinkOnlyChoices: new Set(),
     selectedProductQuantity: 2, selectedProductVariant: "vanilla", language: "en",
     menuCopy: { en: { maxQuantity: "Maximum" } }, addToCartButton: { disabled: mode === "disabled" },
     cart: new Map(), readCart: () => { context.orderDraft = latestDraft; return new Map(); }, orderDraft: { groups: [] }, orderProductIds: new Set(),
@@ -308,6 +309,7 @@ for (const language of ["tr", "en", "ru"]) {
   const chooseMore = element();
   const familyTrigger = element();
   const combosTrigger = element();
+  const friendsTrigger = element();
   const takeawayTrigger = element();
   let familyLanguage;
   let combosLanguage;
@@ -324,7 +326,7 @@ for (const language of ["tr", "en", "ru"]) {
     productDecrease: element(), productIncrease: element(), languageButtons: [],
     orderUi: undefined, renderCart: () => {}, familyTrigger, familyCopy,
     familyUi: { refresh: nextLanguage => { familyLanguage = nextLanguage; } },
-    combosTrigger, combosCopy, combosUi: { refresh: nextLanguage => { combosLanguage = nextLanguage; } }
+    combosTrigger, friendsTrigger, combosCopy, combosUi: { refresh: nextLanguage => { combosLanguage = nextLanguage; } }
   });
   assert.equal(iconClose.attributes["aria-label"], menuCopy[language].close);
   assert.equal(chooseMore.attributes["aria-label"], undefined,
@@ -332,6 +334,7 @@ for (const language of ["tr", "en", "ru"]) {
   assert.equal(familyTrigger.textContent, familyCopy[language].link, "Family entry follows the current language");
   assert.equal(familyLanguage, language, "An already loaded family picker receives language changes");
   assert.equal(combosTrigger.textContent, combosCopy[language].link);
+  assert.equal(friendsTrigger.textContent, combosCopy[language].friends);
   assert.equal(takeawayTrigger.textContent, combosCopy[language].takeaway);
   assert.equal(combosLanguage, language, "An already loaded combo picker receives language changes");
 }

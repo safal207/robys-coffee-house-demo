@@ -98,7 +98,7 @@ export function createFeedOrder({ menuCopy, productIndex, orderProductIds,
         const url = new URL("./menu-order-ui.js", import.meta.url);
         url.searchParams.set("retry", String(uiRetry));
         loading = import(url.href);
-      } else loading = import("./menu-order-ui.js?v=fff05f1df92d");
+      } else loading = import("./menu-order-ui.js?v=e55f6a663aaf");
       uiPromise = Promise.all([loading, loadStorage()]).then(([{ createMenuOrderUi }]) => {
         ui = createMenuOrderUi({ menuCopy, productIndex, orderProductIds,
           initialLanguage: getLanguage(), localized, formatPrice, formatItemCount, imageSlug,

@@ -55,7 +55,7 @@ try {
     if (width === 390) {
       await page.locator('[data-product-id="hot-coffee:caffe-latte"] .full-menu-item-media').click();
       await page.locator('#menu-pairing-picker[data-ready="true"]').waitFor();
-      assert.equal(await page.locator('.menu-pairing-option:not([hidden])').count(), 4, "three desserts and drink-only");
+      assert.equal(await page.locator('.menu-pairing-option:not([hidden])').count(), 3, "two desserts and drink-only");
       assert.equal(await page.locator('input[name="menu-dessert"][value=""]').isChecked(), true, "no paid addition by default");
       const toggle = page.locator(".menu-pairing-expand");
       await toggle.focus();
@@ -77,15 +77,16 @@ try {
       await page.locator("#menu-cart-dialog[open]").waitFor();
       assert.match(await page.locator("#menu-cart-dialog-total").textContent(), /740/);
       assert.equal(await page.locator(".order-checkout-dialog[open]").count(), 0, "adding does not silently open checkout");
-      assert.match(await page.locator("#menu-checkout-trigger").textContent(), /QR/);
+      assert.doesNotMatch(await page.locator("#menu-checkout-trigger").textContent(), /QR/);
       await page.locator("#menu-checkout-trigger").click();
       await page.locator(".order-checkout-dialog[open]").waitFor();
       assert.match(await page.locator(".order-ticket-total").textContent(), /740/);
-      assert.equal(await page.locator(".order-ticket-qr").count(), 1);
+      assert.equal(await page.locator(".order-ticket-qr").count(), 0);
+      assert.equal(await page.locator(".order-ticket-content").getAttribute("lang"), "tr");
       await page.keyboard.press("Escape");
       assert.equal(await page.locator("#menu-checkout-trigger").evaluate(node => node === document.activeElement), true);
       if (language === "ru") await page.locator("#menu-cart-dialog").screenshot({ path: `${directory}/cart-390-ru.png` });
-      report.checks.push({ type: "pair-to-QR", width, language, total: 740, noAutomaticAddition: true, expandedChoices: 12, focusRestored: true });
+      report.checks.push({ type: "pair-to-counter-view", width, language, total: 740, noAutomaticAddition: true, expandedChoices: 12, focusRestored: true });
     }
     await context.close();
   }

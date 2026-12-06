@@ -14,7 +14,7 @@ function loadCheckoutModule() {
       const retryUrl = new URL("./order-checkout.js", import.meta.url);
       retryUrl.searchParams.set("retry", String(checkoutModuleRetry));
       loading = import(retryUrl.href);
-    } else loading = import("./order-checkout.js?v=bc8d0193d64b");
+    } else loading = import("./order-checkout.js?v=50946cc357c6");
     // A browser remembers a failed module URL. Only a later checkout action
     // starts one fresh same-origin request; a failure never retries itself.
     checkoutModulePromise = loading.catch(error => {
@@ -103,6 +103,7 @@ const cartNextStep = document.querySelector("#menu-cart-next-step");
 const cartCheckoutError = document.querySelector("#menu-cart-checkout-error");
 const cartContinue = document.querySelector(".menu-cart-continue");
 let lastAddedSelection = null;
+const drinkOnlyChoices = new Set();
 let lastSelectionWasEdit = false;
 let editingGroup = null;
 let editingCartReturnFocus = null;
@@ -130,7 +131,8 @@ try {
 const productUnitPrice = document.createElement("p");
 productUnitPrice.id = "menu-product-unit-price";
 productUnitPrice.className = "menu-product-unit-price";
-productDialogPrice.after(productUnitPrice);
+productDialogPrice.after(productUnitPrice, pairingPicker);
+pairingPreview.before(productNutrition);
 const variantField = document.createElement("label");
 variantField.className = "menu-variant-field";
 const variantLabel = document.createElement("span");
@@ -156,9 +158,9 @@ const pairingActionCopy = {
   ru: { add: "Добавить пару в заказ", quantity: "Количество пар", loading: "Загружаем сладкое…", error: "Не удалось открыть выбор сладкого. Можно добавить только напиток.", retry: "Попробовать ещё раз" }
 };
 const orderUiCopy = {
-  tr: { flavor: "Lezzet seçin", required: "Önce lezzet seçin", each: "Birim fiyat", pair: "Bir çiftin fiyatı", adding: "Seçilen adet toplamı", more: "Bir seçim daha ekle", checkout: "Kasada ödemeye geç", loading: "QR açılıyor…", updating: "Sipariş güncelleniyor…", continue: "Menüye dön", added: "Siparişine eklendi", next: "Seçimin tamam. Sıradaki adım: QR kodunu al, kasada öde.", payment: "Üyelik gerekmez. QR burada açılır; ödeme kasada yapılır.", checkoutError: "QR açılamadı. Seçimin burada duruyor; tekrar deneyebilirsin." },
-  en: { flavor: "Choose a flavor", required: "Choose a flavor first", each: "Price each", pair: "Price per pair", adding: "Total for this quantity", more: "Add another selection", checkout: "Continue to payment at counter", loading: "Opening your QR…", updating: "Updating your order…", continue: "Back to menu", added: "Added to your order", next: "Your selection is ready. Next: get your QR and pay at the counter.", payment: "No sign-up needed. Your QR opens here; payment is at the counter.", checkoutError: "Could not open the QR. Your selection is still here; please try again." },
-  ru: { flavor: "Выберите вкус", required: "Сначала выберите вкус", each: "Цена за штуку", pair: "Цена за одну пару", adding: "Сумма выбранного количества", more: "Добавить ещё", checkout: "К оплате на кассе", loading: "Открываем QR…", updating: "Обновляем заказ…", continue: "Вернуться к меню", added: "Добавлено в заказ", next: "Твой выбор собран. Осталось получить QR и оплатить на кассе.", payment: "Без регистрации. QR откроется здесь; оплата — на кассе.", checkoutError: "Не удалось открыть QR. Твой выбор сохранён здесь — попробуй ещё раз." }
+  tr: { flavor: "Lezzet seçin", required: "Önce lezzet seçin", each: "Birim fiyat", pair: "Bir çiftin fiyatı", adding: "Seçilen adet toplamı", more: "Bir seçim daha ekle", checkout: "Kasada ödemeye geç", loading: "Sipariş açılıyor…", updating: "Sipariş güncelleniyor…", continue: "Menüye dön", added: "Siparişine eklendi", next: "Seçimin tamam. Siparişini kasiyere göster ve kasada öde.", payment: "Üyelik gerekmez. Ödeme kasada yapılır.", checkoutError: "Sipariş açılamadı. Seçimin burada duruyor; tekrar deneyebilirsin." },
+  en: { flavor: "Choose a flavor", required: "Choose a flavor first", each: "Price each", pair: "Price per pair", adding: "Total for this quantity", more: "Add another selection", checkout: "Continue to payment at counter", loading: "Opening your order…", updating: "Updating your order…", continue: "Back to menu", added: "Added to your order", next: "Your selection is ready. Show your order and pay at the counter.", payment: "No sign-up needed. Payment is at the counter.", checkoutError: "Could not open the order. Your selection is still here; please try again." },
+  ru: { flavor: "Выберите вкус", required: "Сначала выберите вкус", each: "Цена за штуку", pair: "Цена за одну пару", adding: "Сумма выбранного количества", more: "Добавить ещё", checkout: "К оплате на кассе", loading: "Открываем заказ…", updating: "Обновляем заказ…", continue: "Вернуться к меню", added: "Добавлено в заказ", next: "Твой выбор собран. Покажи заказ и оплати на кассе.", payment: "Без регистрации. Оплата на кассе.", checkoutError: "Не удалось открыть заказ. Твой выбор сохранён здесь, попробуй ещё раз." }
 };
 const bumpCopy = {
   tr: { sweet: "İçeceğinin yanına küçük bir tatlı", warm: "Seçiminin yanına sıcak bir çay", after: price => `Eklersen toplam: ${price}`, add: price => `Ekle · +${price}` },
@@ -288,7 +290,7 @@ function eligibleCartBump(draft) {
   const hasSweet = categories.has("desserts") || categories.has("pairing-offers");
   const hasCoffeeOrRefresher = ["hot-coffee", "cold-coffee", "refreshers", "herbal-tea"].some(id => categories.has(id))
     || selected.some(product => ["brew-hot:filter-coffee", "brew-hot:turkish-coffee", "brew-hot:black-tea"].includes(product.id));
-  const id = hasCoffeeOrRefresher && !hasSweet ? "desserts:macaron"
+  const id = hasCoffeeOrRefresher && !hasSweet && !selected.some(product => drinkOnlyChoices.has(product.id)) ? "desserts:macaron"
     : !hasDrink && (hasSweet || categories.has("food")) ? "brew-hot:black-tea" : null;
   const product = productIndex.get(id);
   return product && orderProductIds.has(id) && !variantsFor(product).length
@@ -957,7 +959,7 @@ async function loadPairingPicker(product, session, retryLoad = false) {
       retryUrl.searchParams.set("retry", String(++pairingRetryCount));
       pairingViewPromise = import(retryUrl.href);
     }
-    pairingViewPromise ??= import("./menu-pairing.js?v=bd8dad93ebae");
+    pairingViewPromise ??= import("./menu-pairing.js?v=3b9588717a64");
     const module = await pairingViewPromise;
     if (session !== productSession || selectedProductId !== product.id || !productDialog.hasAttribute("open")) return;
     pairingLoading = false;
@@ -1008,9 +1010,9 @@ function openProduct(id, returnFocus, originalGroup = null) {
   selectedProductId = id;
   const preference = productPreferences[id];
   const pair = editablePair(editingGroup);
-  selectedProductQuantity = editingGroup?.quantity ?? (Number.isInteger(preference?.quantity) && preference.quantity > 0 ? Math.min(MAX_ITEM_QUANTITY, preference.quantity) : 1);
+  selectedProductQuantity = editingGroup?.quantity ?? 1;
   selectedProductVariant = pair ? pair.drink.variant ?? "" : variantsFor(productIndex.get(id)).some(variant => variant.id === preference?.variant) ? preference.variant : "";
-  preferredDessertId = pair ? pair.sweet.id : promoProducts ? promoProducts[1].id : typeof preference?.dessertId === "string" ? preference.dessertId : "";
+  preferredDessertId = pair ? pair.sweet.id : promoProducts ? promoProducts[1].id : "";
   pairingLoading = Boolean(preferredDessertId) && !pairingView;
   cart = readCart();
   productSession += 1;
@@ -1063,6 +1065,7 @@ async function addSelectedProduct() {
     return;
   }
   const wasEdit = Boolean(original);
+  if (isEditablePairDrink(product) && products.length === 1) drinkOnlyChoices.add(product.id);
   orderDraft = selection.draft;
   clearCartNotice();
   rememberSelection();

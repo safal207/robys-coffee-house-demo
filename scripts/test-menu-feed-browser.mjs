@@ -766,8 +766,8 @@ try {
     assert.match(await page.locator("#menu-cart-dialog-total").textContent(), /200/);
     await page.locator("#menu-checkout-trigger").click();
     await page.locator(".order-checkout-dialog[open]").waitFor();
-    await page.locator(".order-ticket-qr").waitFor();
-    assert.equal(await page.locator(".order-ticket-qr").count(), 1);
+    await page.locator(".order-ticket-number").waitFor();
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0, "guest view must not expose a QR");
     assert.match(await page.locator(".order-ticket-total").textContent(), /200/);
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menu-checkout-trigger").evaluate(node => node === document.activeElement), true);
@@ -786,7 +786,7 @@ try {
     await page.waitForFunction(() => document.querySelector("#menu-cart-count").textContent === "2");
     assert.match(await page.locator("#menu-cart-total").textContent(), /310/);
     assert.deepEqual(errors, []);
-    report.cases.push({ width, language, result: "PASS", totalAfterCrossPageAdd: 310, sharedCart: true, qr: true,
+    report.cases.push({ width, language, result: "PASS", totalAfterCrossPageAdd: 310, sharedCart: true, qr: false,
       focus: true, overflow: false, photoUncropped: true, photoWidth: photo.width, canonicalResponsiveBrand: true,
       discoveryFocus: true, firstMobilePhotoVisibleWithoutScrolling: width <= 760, purchaseControlsReachableByNaturalScroll: width <= 760, consoleErrors: false });
     await context.close();
@@ -1136,15 +1136,15 @@ try {
       await page.locator("#menu-checkout-trigger").click();
     }
     await page.locator(".order-checkout-dialog[open]").waitFor();
-    await page.locator(".order-ticket-qr").waitFor();
-    assert.equal(await page.locator(".order-ticket-qr").count(), 1);
+    await page.locator(".order-ticket-number").waitFor();
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0, "guest view must not expose a QR");
     assert.match(await page.locator(".order-ticket-total").textContent(), /110/);
     assert.equal(await page.locator("#menu-cart-count").textContent(), "1");
     assert.equal(requests.length, 2);
     assert.notEqual(requests[0], requests[1]);
     assert.equal(new URL(requests[1]).origin, origin);
     assert.equal(new URL(requests[1]).searchParams.get("retry"), "1");
-    report.cases.push({ case: `${moduleName}-module-recovery`, result: "PASS", injectedFirstLoadFailure: true, freshRetryUrl: true, quantity: 1, total: 110, qr: true });
+    report.cases.push({ case: `${moduleName}-module-recovery`, result: "PASS", injectedFirstLoadFailure: true, freshRetryUrl: true, quantity: 1, total: 110, qr: false });
     await context.close();
   }
   {
@@ -1671,12 +1671,13 @@ try {
     await page.locator("#menu-cart-dialog[open]").waitFor();
     assert.equal(await page.locator('#menu-cart-lines select[data-product-id="cold-coffee:flavoured-iced-caffe-latte"]').inputValue(), "caramel");
     await page.locator("#menu-checkout-trigger").click();
-    await page.locator(".order-ticket-qr").waitFor();
+    await page.locator(".order-ticket-number").waitFor();
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0, "guest view must not expose a QR");
     assert.equal(moneyValue(await page.locator(".order-ticket-total").textContent()), 300);
     assert.deepEqual(errors, []);
     report.cases.push({ case: "feed-editable-pair-parity", result: "PASS", promoExpandedToComponents: true,
       pairEditedWithoutDuplicate: true, replacementSavedExplicitly: true, cartFlavorChange: "caramel",
-      sameOrderAfterListAndFeed: true, qrUsesEditedTotal: 300, consoleErrors: false });
+      sameOrderAfterListAndFeed: true, counterViewUsesEditedTotal: 300, consoleErrors: false });
     await context.close();
   }
   {
@@ -1714,7 +1715,8 @@ try {
     await page.locator("#menu-cart-trigger").click();
     await page.locator("#menu-cart-dialog[open]").waitFor();
     await page.locator("#menu-checkout-trigger").click();
-    await page.locator(".order-ticket-qr").waitFor();
+    await page.locator(".order-ticket-number").waitFor();
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0, "guest view must not expose a QR");
     assert.equal(moneyValue(await page.locator(".order-ticket-total").textContent()), 110);
     await page.goto(`${origin}/menu.html`);
     await waitForMenuMode(page, "grid");

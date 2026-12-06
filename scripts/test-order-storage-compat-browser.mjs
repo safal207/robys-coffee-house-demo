@@ -266,7 +266,7 @@ try {
     assert.equal(total(await resolveConflict(page, "keep-current", conflict.token)), 60); assert.equal(await legacyValue(page), "{broken-json");
     return { invalidLegacyNeverImported: true, preservedCurrentTotal: 60, malformedLegacyBytesPreserved: true };
   });
-  for (const mode of ["absent", "initial-put-request-error"]) await run(mode === "absent" ? "fallback-native-order-and-qr" : "fallback-initial-put-native-order-and-qr", async context => {
+  for (const mode of ["absent", "initial-put-request-error"]) await run(mode === "absent" ? "fallback-native-order-and-counter-view" : "fallback-initial-put-native-order-and-counter-view", async context => {
     const page = await context.newPage(); page.setDefaultTimeout(8000); await denial(page, mode);
     await page.addInitScript(() => localStorage.setItem("robys-language", "ru"));
     await page.goto(`${origin}/menu.html?entry=off`); await page.locator('#menu-root[data-ready="true"]').waitFor();
@@ -274,11 +274,12 @@ try {
     await page.locator('#menu-pairing-picker[data-ready="true"]').waitFor(); await page.locator("#menu-add-to-cart").click();
     await page.locator("#menu-cart-dialog[open]").waitFor(); assert.match(await page.locator("#menu-cart-dialog-total").textContent(), /60/);
     await page.locator("#menu-checkout-trigger").click(); await page.locator(".order-checkout-dialog[open]").waitFor();
-    assert.equal(await page.locator(".order-ticket-qr").count(), 1); assert.match(await page.locator(".order-ticket-total").textContent(), /60/);
+    await page.locator(".order-ticket-number").waitFor();
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0); assert.match(await page.locator(".order-ticket-total").textContent(), /60/);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), legacyKey), null); assert.equal(await page.evaluate(key => localStorage.getItem(key), projectionKey), null);
-    return { mode, fallbackNativeAdd: true, qrTotal: 60, noSharedOrderWrite: true };
+    return { mode, fallbackNativeAdd: true, counterTotal: 60, noSharedOrderWrite: true };
   });
-  for (const choice of ["keep-current", "use-legacy"]) await run(`legacy-native-${choice}-qr-fence`, async context => {
+  for (const choice of ["keep-current", "use-legacy"]) await run(`legacy-native-${choice}-counter-view-fence`, async context => {
     const page = await context.newPage(); page.setDefaultTimeout(8000);
     await page.addInitScript(() => localStorage.setItem("robys-language", "ru"));
     await page.goto(`${origin}/menu.html?entry=off`); await page.locator('#menu-root[data-ready="true"]').waitFor();
@@ -290,18 +291,19 @@ try {
     await page.locator("#menu-checkout-trigger").click(); await page.locator(".order-checkout-dialog[open]").waitFor();
     await page.locator(".order-ticket-error").waitFor({ state: "visible" });
     assert.match(await page.locator(".order-ticket-error").textContent(), /два варианта/);
-    assert.equal(await page.locator(".order-ticket-qr").count(), 0, "an unresolved legacy fork cannot produce a QR");
+    assert.equal(await page.locator(".order-ticket-number").count(), 0, "an unresolved legacy fork cannot produce a cashier ticket");
     await page.locator(`[data-order-storage-choice="${choice}"]`).click();
     const regenerate = page.locator(".order-ticket-update .order-ticket-button-primary");
     await regenerate.waitFor({ state: "visible" });
     const deadline = Date.now() + 8000;
     while (!await regenerate.isEnabled() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
     assert.equal(await regenerate.isEnabled(), true); await regenerate.click();
-    await page.locator(".order-ticket-qr").waitFor({ state: "visible" });
+    await page.locator(".order-ticket-number").waitFor({ state: "visible" });
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0);
     const expected = choice === "keep-current" ? 60 : 100;
     assert.match(await page.locator(".order-ticket-total").textContent(), new RegExp(String(expected)));
     assert.equal(await legacyValue(older), raw, "the explicit choice never rewrites the old tab's v1 bytes");
-    return { unresolvedForkProducedNoQr: true, explicitChoice: choice, selectedQrTotal: expected, legacyBytesPreserved: true };
+    return { unresolvedForkProducedNoTicket: true, explicitChoice: choice, selectedCounterTotal: expected, legacyBytesPreserved: true };
   });
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); rmSync(certificate, { recursive: true, force: true }); }
 report.finishedAt = new Date().toISOString(); report.passed = report.cases.filter(test => test.status === "PASS").length; report.failed = report.cases.length - report.passed; persist();
