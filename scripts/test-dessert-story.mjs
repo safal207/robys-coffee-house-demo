@@ -3,13 +3,12 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 
-test("one lazy story enhancement is wired into feed, grid and list", () => {
-  for (const page of ["menu-feed.html", "menu-grid.html", "menu.html"]) {
-    const html = read(page);
-    assert.equal(html.split("src/dessert-story-loader.js").length - 1, 1, page + " must attach the visibility loader once");
-    assert.equal(html.split("src/dessert-story.js").length - 1, 0, page + " must not eagerly fetch the controller");
-    assert.equal(html.split('href="dessert-story.css"').length - 1, 0, page + " must not add blocking CSS");
-    assert.match(html, /Almond Tart four-frame swipe story/);
+test("the release does not wire the isolated tart story into any guest entrypoint", () => {
+  for (const page of ["index.html", "discover.html", "menu-feed.html", "menu-grid.html", "menu.html"]) {
+    assert.doesNotMatch(read(page), /dessert-story(?:-loader)?\.(?:js|css)\b/, page + " must not fetch the lab-only story");
+  }
+  for (const runtime of ["src/menu-app.js", "src/menu-feed.js", "src/bootstrap-v2.js", "sw-core-v64.js", "sw.js"]) {
+    assert.doesNotMatch(read(runtime), /dessert-story(?:-loader)?\.(?:js|css)\b/, runtime + " must not import or precache the lab-only story");
   }
 });
 

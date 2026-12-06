@@ -805,7 +805,7 @@
     },
     {
       "id": "dessert-story",
-      "label": "Almond Tart four-frame swipe, localized red-and-white finale, modal entry and CSP-safe original product photo",
+      "label": "Isolated Almond Tart experiment and negative guest route coverage; regular product photo preserved",
       "paths": [
         ".github/workflows/dessert-story-contract.yml",
         "dessert-story.css",
@@ -1560,7 +1560,7 @@
     },
     {
       "id": "dessert-story-browser",
-      "label": "Almond Tart four-frame story, three languages, swipe, modal geometry and strict CSP",
+      "label": "Isolated Almond Tart fixture: four frames, three languages, swipe, modal geometry and strict CSP",
       "kind": "browser",
       "execution": "existing-workflow",
       "workflow": ".github/workflows/dessert-story-contract.yml",
@@ -2325,7 +2325,7 @@
     },
     {
       "id": "dessert-story-four-frames",
-      "label": "Almond Tart four-frame TR/EN/RU journey in feed, grid and list",
+      "label": "Isolated TR/EN/RU four-frame fixture and story exclusion in the released feed, grid and list",
       "components": [
         "dessert-story"
       ],

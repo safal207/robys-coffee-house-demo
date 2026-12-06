@@ -93,27 +93,15 @@ async function verifyPage(pathname) {
     assert(loaded, `${pathname}: required stylesheet did not load: ${stylesheet}`);
   }
   if (pathname === "menu.html") {
-    // The source still has exactly one parser-blocking stylesheet, proven by
-    // verifyMenuStylesBundle above. Dessert Stories appends its optional CSS
-    // from an ES module. Match that single reviewed enhancement explicitly:
-    // unknown, duplicate or unexpected stylesheets must keep failing closed.
-    const loadedStylesheetHrefs = await page.locator('link[rel="stylesheet"]').evaluateAll(
+    const stylesheetHrefs = () => page.locator('link[rel="stylesheet"]').evaluateAll(
       links => links.map(link => link.getAttribute("href"))
     );
-    const storyStylesUrl = new URL("dessert-story.css", localUrl).href;
-    const initialStyles = loadedStylesheetHrefs.includes(storyStylesUrl)
-      ? [menuStylesUrl, storyStylesUrl] : [menuStylesUrl];
-    assert.deepEqual(loadedStylesheetHrefs, initialStyles,
-      "menu may load only the reviewed bundle and the optional on-visible story CSS");
+    assert.deepEqual(await stylesheetHrefs(), [menuStylesUrl], "the menu must load only the reviewed bundle");
     const almondTart = page.locator('.full-menu-item[data-product-id="desserts:almond-tart"]');
     await almondTart.scrollIntoViewIfNeeded();
-    await page.locator('.dessert-story-open').waitFor({state:"visible",timeout:12000});
-    assert.deepEqual(await page.locator('link[rel="stylesheet"]').evaluateAll(
-      links => links.map(link => link.getAttribute("href"))
-    ), [menuStylesUrl, storyStylesUrl],
-      "visible tart must load the optional stylesheet after intersection");
-    assert.equal(await page.locator('link[rel="stylesheet"][href^="'+MENU_STYLESHEET_FILE+'"]').count(), 1,
-      "menu must retain exactly one blocking reviewed bundle");
+    assert.equal(await almondTart.locator(".full-menu-item-media").isVisible(), true, "the regular tart photo must remain");
+    assert.equal(await page.locator(".dessert-story-open, #dessert-story-modal").count(), 0, "the story is not available in the release");
+    assert.deepEqual(await stylesheetHrefs(), [menuStylesUrl], "visibility of the tart must not load experimental CSS");
     const delivered = await page.request.get(new URL(menuStylesUrl, localUrl).href);
     assert.equal(delivered.status(), 200, "menu stylesheet response must succeed");
     assert.deepEqual(await delivered.body(), menuStylesInputs.bundleBytes, "WebKit must receive the byte-identical reviewed menu cascade");
