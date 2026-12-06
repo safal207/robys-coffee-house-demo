@@ -831,11 +831,18 @@ function closeDialog(dialog) {
 }
 
 function fallbackFocusableControls(dialog) {
+  const summarySelector = 'details > summary:first-of-type:not([tabindex="-1"])';
   return Array.from(dialog.querySelectorAll(
-    'button:not([disabled]):not([hidden]),a[href]:not([hidden]),input:not([disabled]):not([hidden]),select:not([disabled]):not([hidden]),[tabindex]:not([tabindex="-1"]):not([hidden])'
-  )).filter((control) => control.tabIndex >= 0 && !control.matches(":disabled")
-    && control.getClientRects().length > 0
-    && (control.type !== "radio" || control.checked));
+    `button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),${summarySelector},[tabindex]:not([tabindex="-1"])`
+  )).filter((control) => {
+    const isSummary = control.matches(summarySelector);
+    const folded = control.closest("details:not([open])");
+    if (folded && !(isSummary && control.parentElement === folded)) return false;
+    return (control.tabIndex >= 0 || isSummary) && !control.matches(":disabled")
+      && !control.closest("[hidden],[inert]") && control.getClientRects().length > 0
+      && getComputedStyle(control).visibility === "visible"
+      && (control.type !== "radio" || control.checked);
+  });
 }
 
 document.addEventListener("keydown", (event) => {

@@ -307,7 +307,8 @@
         "src/order-storage.d.ts",
         "src/order-storage-notice.js",
         "src/order-storage-notice.d.ts",
-        "src/order-ticket-storage.js"
+        "src/order-ticket-storage.js",
+        "scripts/test-order-storage-compat-browser.mjs"
       ],
       "dependsOn": [
         "order-model",
@@ -326,6 +327,7 @@
         "scripts/test-menu-custom-pairing-browser.mjs",
         "scripts/adversarial-browser.mjs",
         "scripts/test-order-release-built-browser.mjs",
+        "scripts/test-choice-funnel-browser.mjs",
         "taste-cart-entry.js",
         "taste-cart-policy.js",
         "taste-cart.css",
@@ -382,6 +384,7 @@
       "paths": [
         ".github/workflows/order-reliability.yml",
         "src/order-ticket.js",
+        "scripts/test-order-ticket.mjs",
         "cashier.html",
         "cashier.js",
         "src/cashier.js",
@@ -404,7 +407,9 @@
         "src/order-checkout.js",
         "src/order-checkout.d.ts",
         "docs/order-checkout.md",
-        "src/counter-checkout.js"
+        "src/counter-checkout.js",
+        "scripts/test-checkout-loader.mjs",
+        "scripts/test-order-checkout-staleness-browser.mjs"
       ],
       "dependsOn": [
         "order-model",
