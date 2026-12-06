@@ -186,6 +186,25 @@ async function verifyTurkishCounter(page, expectedTotal, id, expectedCashierName
   for (const name of expectedCashierNames) assert.ok(labels.some(label => label.includes(name)),
     `Turkish counter display includes ${name}; actual labels: ${labels.join(", ")}`);
   assert.equal(await ticket.locator(".order-ticket-qr, a[href*=cashier]").count(), 0, "Unapproved QR and cashier transfer link are absent");
+  assert.equal(await ticket.locator(".order-counter-card button").count(), 0, "Counter items are not a swipe or tap gallery");
+  assert.equal(await ticket.locator(".order-counter-summary .order-checkout-close").getAttribute("aria-label"), "Kapat");
+  const counterGeometry = await ticket.evaluate(dialog => {
+    const body = dialog.querySelector(".order-counter-body");
+    const header = dialog.querySelector(".order-counter-summary");
+    const top = header.getBoundingClientRect().top;
+    body.scrollTop = body.scrollHeight;
+    const close = header.querySelector(".order-checkout-close").getBoundingClientRect();
+    const result = {
+      stable: top === header.getBoundingClientRect().top,
+      width: body.clientWidth, scroll: body.scrollWidth,
+      closeVisible: close.width >= 44 && close.height >= 44 && close.top >= 0 && close.bottom <= innerHeight,
+    };
+    body.scrollTop = 0;
+    return result;
+  });
+  assert.equal(counterGeometry.stable, true, "Cashier header does not scroll away");
+  assert.equal(counterGeometry.closeVisible, true, "Close remains visible within the viewport");
+  assert.ok(counterGeometry.scroll <= counterGeometry.width + 1, "Counter details fit without horizontal scrolling");
   await ticket.screenshot({ path: join(output, `${id}-counter.png`) });
   await ticket.locator(".order-checkout-close").click();
   await ticket.waitFor({ state: "detached" });

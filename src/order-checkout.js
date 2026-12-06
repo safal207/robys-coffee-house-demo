@@ -135,38 +135,32 @@ export function checkoutErrorMessage(error, language = "tr", { displayOnly = fal
   return copy.invalid;
 }
 
-function orderPhoto(item, groupQuantity, counterDisplay) {
-  const frame = element(counterDisplay ? "figure" : "div", counterDisplay ? "order-counter-card" : "order-ticket-photo");
+function orderPhoto(item, groupQuantity, counterDisplay, linePrice) {
+  const frame = element("div", counterDisplay ? "order-counter-card" : "order-ticket-photo");
   const path = orderProductPhotos.get(item.id);
   const title = [item.name, item.variantName].filter(Boolean).join(" · ");
-  if (path) {
-    const image = element("img", counterDisplay ? "order-counter-image" : "");
-    image.src = new URL(path, siteRootUrl()).href;
-    image.alt = "";
-    image.loading = "lazy";
-    image.decoding = "async";
-    if (counterDisplay) {
-      const zoom = element("button", "order-counter-zoom");
-      const badge = element("span", "order-counter-zoom-icon", "+");
-      badge.setAttribute("aria-hidden", "true");
-      zoom.type = "button";
-      zoom.setAttribute("aria-expanded", "false");
-      zoom.setAttribute("aria-label", `Fotoğrafı büyüt: ${title}`);
-      zoom.append(image, badge);
-      zoom.addEventListener?.("click", () => {
-        const expanded = frame.classList.toggle("is-expanded");
-        zoom.setAttribute("aria-expanded", String(expanded));
-        zoom.setAttribute("aria-label", `${expanded ? "Fotoğrafı küçült" : "Fotoğrafı büyüt"}: ${title}`);
-        badge.textContent = expanded ? "−" : "+";
-      });
-      frame.append(zoom);
-    } else {
-      frame.append(image);
+  if (path || counterDisplay) {
+    const photo = counterDisplay ? element("span", "order-counter-photo") : frame;
+    if (path) {
+      const image = element("img", counterDisplay ? "order-counter-image" : "");
+      image.src = new URL(path, siteRootUrl()).href;
+      image.alt = "";
+      image.loading = "lazy";
+      image.decoding = "async";
+      photo.append(image);
     }
+    if (counterDisplay) frame.append(photo);
   }
   const quantity = element("span", "order-ticket-photo-quantity", `${groupQuantity * item.quantity}×`);
-  frame.append(quantity);
-  if (counterDisplay) frame.append(element("figcaption", "order-ticket-item-name order-counter-caption", title));
+  if (counterDisplay) {
+    const meta = element("div", "order-counter-meta");
+    meta.append(element("strong", "order-ticket-item-name order-counter-caption", title));
+    const facts = element("div", "order-counter-facts");
+    facts.append(quantity);
+    if (linePrice) facts.append(linePrice);
+    meta.append(facts);
+    frame.append(meta);
+  } else frame.append(quantity);
   return frame;
 }
 
@@ -176,7 +170,7 @@ export function renderTicketContent(root, ticket, language = "tr", { cashier = f
   const quote = quoteOrderTicket(ticket, lang);
   root.replaceChildren();
   root.lang = lang;
-  const heading = element(cashier ? "h1" : "h2", "order-ticket-title", cashier ? copy.cashierTitle : copy.title);
+  const heading = element(cashier ? "h1" : "h2", "order-ticket-title", counterDisplay ? "Sipariş numarası" : cashier ? copy.cashierTitle : copy.title);
   heading.id = "order-checkout-title";
   const number = element("strong", "order-ticket-number", ticketOrderNumber(ticket));
   const status = element("p", "order-ticket-status", copy.awaiting);
@@ -191,11 +185,16 @@ export function renderTicketContent(root, ticket, language = "tr", { cashier = f
     if (counterDisplay || cashier) {
       const photos = element("div", counterDisplay ? "order-counter-grid" : "order-ticket-photos");
       if (!counterDisplay) photos.setAttribute("aria-hidden", "true");
+      if (counterDisplay && group.items.length > 1) {
+        const bundle = element("div", "order-counter-bundle");
+        bundle.append(element("strong", "", `${group.quantity}× Set`), price);
+        row.append(bundle);
+      }
       photos.append(...group.items.filter(item => counterDisplay || orderProductPhotos.has(item.id))
-        .map(item => orderPhoto(item, group.quantity, counterDisplay)));
+        .map(item => orderPhoto(item, group.quantity, counterDisplay, group.items.length === 1 ? price : undefined)));
       row.append(photos);
     }
-    if (!counterDisplay || quote.groups.length > 1) row.append(price);
+    if (!counterDisplay) row.append(price);
     list.append(row);
   }
   const total = element("p", "order-ticket-total");
@@ -206,9 +205,11 @@ export function renderTicketContent(root, ticket, language = "tr", { cashier = f
   if (counterDisplay) {
     const summary = element("div", "order-counter-summary");
     summary.append(heading, number, total, status);
+    const body = element("div", "order-counter-body");
     const details = element("details", "order-counter-details");
     details.append(element("summary", "order-counter-details-title", "Sipariş bilgileri"), instructions, priceNote, created, paymentNote);
-    root.append(summary, list, details);
+    body.append(list, details);
+    root.append(summary, body);
   } else {
     root.append(heading, number, status, instructions);
     if (!cashier && cashierUrl) root.append(createOrderQr(cashierUrl, lang));
@@ -225,7 +226,7 @@ function siteRootUrl() {
 export async function openOrderCheckout({ draft, language = "tr", returnFocus = document.activeElement,
   shouldOpen = () => true, qrEnabled = false } = {}) {
   const lang = Object.hasOwn(checkoutCopy, language) ? language : "tr";
-  const copy = { ...checkoutCopy[lang], ...(!qrEnabled ? displayOnlyCopy[lang] : {}) };
+  let copy = { ...checkoutCopy[lang], ...(!qrEnabled ? displayOnlyCopy[lang] : {}) };
   activeDismiss?.();
   const counterConfig = await readCounterConfiguration(siteRootUrl());
   // The guest may resume choosing while configuration is loading. A stale
@@ -310,8 +311,21 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
     const nextUrl = qrEnabled ? buildCashierUrl(next, lang, siteRootUrl()) : undefined;
     const nextContent = element("div", "order-ticket-content");
     renderTicketContent(nextContent, next, lang, { cashierUrl: nextUrl, counterDisplay: !qrEnabled });
+    const restoreClose = document.activeElement === close;
+    if (!qrEnabled) {
+      const body = nextContent.querySelector(".order-counter-body");
+      nextContent.querySelector(".order-counter-summary").append(close);
+      body.prepend(update);
+      body.append(actions);
+      copy = { ...checkoutCopy.tr, ...displayOnlyCopy.tr };
+      close.setAttribute("aria-label", copy.close);
+      edit.textContent = copy.change;
+      regenerate.textContent = copy.regenerate;
+      dialog.classList.add("order-checkout-counter");
+    }
     content.replaceChildren(...nextContent.childNodes);
     content.lang = nextContent.lang;
+    if (restoreClose) close.focus({ preventScroll: true });
     ticket = next;
     if (!nextUrl) return;
     if (!open) {

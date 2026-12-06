@@ -70,6 +70,9 @@ test("counter display shows catalog photos, quantities and Turkish without chang
       }
       const lines = nodes.filter(n => n.className === "order-ticket-item-name order-counter-caption");
       for (const item of result.groups[0].items) assert.ok(lines.some(line => line.textContent.includes(item.name)));
+      assert.ok(nodes.some(n => n.className === "order-counter-bundle" && n.children[0].textContent === "2× Set"));
+      assert.equal(nodes.filter(n => n.className === "order-ticket-line-price").length, 1, "Grouped price is shown once");
+      assert.equal(nodes.filter(n => n.tag === "button").length, 0, "Photos and counts are readable, not interactive");
       assert.ok(nodes.some(n => n.textContent === "Toplam"));
       assert.deepEqual(ticket.groups, validateTicketDraft(draft));
     }

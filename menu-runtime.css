@@ -2024,32 +2024,46 @@ body>.order-storage-notice{position:sticky;top:calc(var(--menu-header-height,76p
 .order-storage-error{color:#8e1717;font-weight:700}
 .order-checkout-shell>.order-storage-notice{margin-top:48px}
 @media(max-width:600px){.order-storage-previews{grid-template-columns:minmax(0,1fr)}.order-storage-notice{width:calc(100% - 16px);padding:12px}.order-storage-actions{flex-direction:column}.order-storage-choice{flex:0 0 auto;width:100%}}
-/* Counter display: all items are visible without a gesture. Photos never crop. */
-.order-checkout-shell:has(.order-counter-summary){padding:14px 14px 12px}
-.order-counter-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 10px;padding-inline-end:52px;margin-bottom:8px}
-.order-counter-summary .order-ticket-title{grid-column:1/-1;margin:0;font-size:.95rem;line-height:1.2}
-.order-counter-summary .order-ticket-number{margin:0;font-size:clamp(1rem,4.3vw,1.64rem);line-height:1.2}
-.order-counter-summary .order-ticket-total{display:flex;flex-direction:column;align-items:end;gap:0;margin:0;font-size:.77rem;line-height:1.1;white-space:nowrap}
-.order-counter-summary .order-ticket-total strong{font-size:clamp(1.05rem,4.3vw,1.65rem)}
-.order-counter-summary .order-ticket-status{grid-column:1/-1;justify-self:start;margin:0;padding:2px 8px;font-size:.78rem}
-.order-counter-summary + .order-ticket-lines .order-ticket-line{display:block;padding:6px 0 8px}
-.order-counter-summary + .order-ticket-lines .order-ticket-line-price{display:block;padding-top:4px;text-align:right}
-.order-counter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.order-counter-card{position:relative;min-width:0;margin:0;display:grid;align-content:start;grid-template-rows:auto 1fr;border:1px solid #e4d8c9;border-radius:14px;overflow:hidden;background:#fffdf9}
-.order-counter-card:only-child,.order-counter-card.is-expanded{grid-column:1/-1}
-.order-counter-zoom{position:relative;display:block;width:100%;padding:0;border:0;background:#f2e7db;color:#302320;cursor:zoom-in}
-.order-counter-image{display:block;width:100%;height:clamp(92px,32vw,166px);height:clamp(92px,min(32vw,34dvh),166px);object-fit:contain;object-position:center}
-.order-counter-card.is-expanded .order-counter-zoom{cursor:zoom-out}
-.order-counter-card.is-expanded .order-counter-image{height:clamp(130px,46vh,350px);height:clamp(130px,46dvh,350px)}
-.order-counter-card .order-ticket-photo-quantity,.order-counter-zoom-icon{position:absolute;top:6px;min-width:18px;padding:3px 7px;border-radius:999px;background:#302320;color:#fff4e8;font-size:.85rem;font-weight:750;line-height:1.25}
-.order-counter-card .order-ticket-photo-quantity{right:6px;pointer-events:none}
-.order-counter-zoom-icon{left:6px;text-align:center}
-.order-counter-caption{padding:7px 8px;font-size:.89rem;font-weight:750;line-height:1.25;overflow-wrap:anywhere}
+/* Counter mode keeps identification visible; only the item area scrolls. */
+.order-checkout-dialog.order-checkout-counter{width:min(580px,calc(100vw - 24px));overflow:hidden}
+.order-checkout-counter .order-checkout-shell{display:flex;flex-direction:column;max-height:calc(100vh - 26px);max-height:calc(100dvh - 26px);padding:0;overflow:hidden}
+.order-checkout-counter .order-ticket-content{display:flex;flex-direction:column;min-height:0}
+.order-counter-summary{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) 44px;grid-template-areas:"label total close" "number total close" "status status status";align-items:center;gap:4px 10px;padding:12px clamp(10px,2.4vw,20px);background:#fffaf3;border-bottom:1px solid #e4d8c9;flex:none}
+.order-counter-summary .order-ticket-title{grid-area:label;margin:0;font-size:.78rem;line-height:1.2;overflow-wrap:anywhere}
+.order-counter-summary .order-ticket-number{grid-area:number;margin:0;font-size:clamp(1.02rem,4.3vw,1.52rem);line-height:1.2;letter-spacing:0}
+.order-counter-summary .order-ticket-total{grid-area:total;display:flex;flex-direction:column;align-items:end;gap:2px;margin:0;font-size:.72rem;line-height:1.1;text-align:right}
+.order-counter-summary .order-ticket-total strong{font-size:clamp(1.04rem,4.6vw,1.65rem);overflow-wrap:anywhere}
+.order-counter-summary .order-ticket-status{grid-area:status;justify-self:start;margin:0;padding:2px 8px;font-size:.72rem}
+.order-counter-summary .order-checkout-close{grid-area:close;position:static;align-self:start;justify-self:end}
+.order-counter-body{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:9px clamp(10px,2.4vw,20px) 12px}
+.order-counter-body .order-ticket-lines{display:grid;align-items:start;gap:8px;margin-bottom:8px}
+.order-counter-body .order-ticket-line{display:block;min-width:0;padding:0;border-bottom:0}
+.order-counter-grid{display:grid;gap:0;min-width:0}
+.order-counter-card{display:grid;grid-template-columns:clamp(64px,18vw,112px) minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding:6px;border:1px solid #e4d8c9;border-radius:12px;background:#fffdf9}
+.order-counter-card + .order-counter-card{margin-top:5px}
+.order-counter-photo{display:block;align-self:start;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#f2e7db}
+.order-counter-image{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
+.order-counter-meta{display:grid;gap:5px;min-width:0;padding-inline-end:4px}
+.order-counter-caption{font-size:.92rem;font-weight:750;line-height:1.2;overflow-wrap:anywhere}
+.order-counter-facts,.order-counter-bundle{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+.order-counter-card .order-ticket-photo-quantity{position:static;inset:auto;padding:2px 7px;background:#f2e7db;color:#302320;font-size:.81rem;line-height:1.35}
+.order-counter-facts .order-ticket-line-price,.order-counter-bundle .order-ticket-line-price{font-weight:750;white-space:normal;overflow-wrap:anywhere}
+.order-counter-bundle{margin:0 0 5px;padding:4px 7px;border-radius:8px;background:#f2e7db;font-size:.84rem}
 .order-counter-details-title{min-height:28px;line-height:1.65;cursor:pointer;font-weight:700}
-.order-checkout-shell:has(.order-counter-summary) .order-checkout-actions{margin-top:4px}
-.order-checkout-shell:has(.order-counter-summary) .order-checkout-actions .order-ticket-button{padding:4px 15px;min-height:44px}
-.order-counter-zoom:focus-visible{outline:2px solid #b6202d;outline-offset:-3px}
+.order-counter-body .order-ticket-update{margin:0 0 8px}
+.order-counter-body .order-checkout-actions{margin-top:4px}
+.order-counter-body .order-checkout-actions .order-ticket-button{padding:4px 15px;min-height:44px}
 .order-counter-details-title:focus-visible{outline:2px solid #b6202d;outline-offset:1px}
+@media(min-width:800px){
+  .order-checkout-dialog.order-checkout-counter{width:min(860px,calc(100vw - 24px))}
+  .order-checkout-counter.order-checkout-fallback[open]{width:100vw}
+  .order-checkout-counter.order-checkout-fallback .order-checkout-shell{width:min(100%,860px)}
+  .order-counter-body .order-ticket-lines{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .order-counter-body .order-ticket-line:only-child{grid-column:1/-1}
+  .order-counter-body .order-ticket-line:only-child .order-counter-grid:not(:has(>:only-child)){grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .order-counter-body .order-ticket-line:only-child .order-counter-card{margin-top:0}
+}
+.order-checkout-counter.order-checkout-fallback[open]{width:100vw}
 
 /* Roby's visual cart: keep product identity and controls legible through checkout. */
 .menu-cart-dialog .menu-cart-line{grid-template-columns:minmax(90px,108px) minmax(0,1fr);gap:9px 14px;align-items:start;padding:13px;border-radius:18px;background:#fffdf8;box-shadow:0 3px 14px rgba(48,34,28,.05)}
