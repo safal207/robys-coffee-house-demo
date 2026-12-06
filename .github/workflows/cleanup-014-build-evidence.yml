@@ -12,11 +12,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      CANDIDATE_SHA: c81247fe58fbdb9e5370c316f51bacf8e5cf09b8
+      CANDIDATE_SHA: d38579bfc3b8e679978cff3e184c80155daa0da4
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: c81247fe58fbdb9e5370c316f51bacf8e5cf09b8
+          ref: d38579bfc3b8e679978cff3e184c80155daa0da4
           persist-credentials: false
       - name: Bind exact source revision
         run: |
