@@ -1,0 +1,32 @@
+name: Robys #530 mobile feed timing diagnosis
+on:
+  push:
+    branches: [staging/robys-530-mobile-feed-profile]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    if: github.ref == 'refs/heads/staging/robys-530-mobile-feed-profile'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/ensure-playwright-browsers.mjs chromium
+      - name: Measure six mobile profiles three times without altering the release budget
+        run: |
+          node --input-type=module -e 'import { runJourneyProbe, defaultProfiles } from "./scripts/measure-journey-responsiveness.mjs"; const r = await runJourneyProbe({profiles:defaultProfiles.filter(p=>p.width===390),attempts:3}); for(const s of r.samples.filter(s=>s.journeyId==="menu-switch-feed")) console.log(JSON.stringify({profile:s.profile,attempt:s.attempt,readyMs:s.value,status:s.status})); console.log(JSON.stringify({status:r.status,samples:r.samples.length,complete:r.complete})); if(r.status!=="PASS")process.exitCode=1;'
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: robys-530-mobile-feed-diagnostics-${{ github.run_id }}
+          path: .artifacts/journey-responsiveness/report.json
+          if-no-files-found: error
+          retention-days: 10

@@ -244,6 +244,23 @@ export async function runJourneyProbe({ output = resolve(process.env.ROBYS_JOURN
       const firstSample = report.samples.length;
       const run = async (journeyId, selector, outcome, action, event) => {
         const sample = await measureJourney(page, { journeyId, profile: profile.id, attempt, selector, outcome, action: action ?? (() => page.locator(selector).click()), event });
+        if (journeyId === "menu-switch-feed" && sample.correctnessStatus === "PASS") {
+          // Collect only after the trusted end timestamp. No observers, routing or traffic changes.
+          sample.diagnostic = await page.evaluate(() => {
+            const image = document.querySelector(".feed-photo>img");
+            const nav = performance.getEntriesByType("navigation")[0];
+            const phase = e => ({
+              name: new URL(e.name).pathname, type: e.initiatorType, start: e.startTime,
+              responseStart: e.responseStart, end: e.responseEnd,
+              transfer: e.transferSize, received: e.encodedBodySize
+            });
+            return {
+              image: image?.currentSrc ? new URL(image.currentSrc).pathname : null,
+              navigation: nav ? { ...phase(nav), domInteractive: nav.domInteractive, domContentLoaded: nav.domContentLoadedEventEnd } : null,
+              resources: performance.getEntriesByType("resource").filter(e => new URL(e.name).origin === location.origin).map(phase)
+            };
+          }).catch(error => ({ error: error.message }));
+        }
         report.samples.push(sample); save(); console.log(JSON.stringify({ journeyId, profile: profile.id, attempt, status: sample.status, value: sample.value, error: sample.error }));
         if (sample.correctnessStatus !== "PASS") throw Error(`${journeyId} failed: ${sample.error ?? "semantic outcome"}`);
       };
