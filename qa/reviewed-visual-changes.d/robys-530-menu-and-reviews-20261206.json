@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "reviewedChanges": [
+    {
+      "id": "robys-530-menu-and-reviews-20261206",
+      "reviewUrl": "https://github.com/safal207/robys-coffee-house-demo/actions/runs/47645777488/artifacts/15986103055",
+      "description": "Menu-first hero, Google review links in menu Share, and the removed sound note. Full-menu frame dimensions reflect the expanded Share block; catalog image sources unchanged across all four captures. No visit-map or social-offer exception.",
+      "contentBindings": {
+        "index.html": "57de22ca2103228c73db9d0cac9794aec36aa93a",
+        "menu.html": "6cbbd2a9efcd453143ed4342bb615d01dd6e6982",
+        "home-runtime.css": "1777fa7de8e00d2265f976f9d906f65bcc84ebd8",
+        "menu-runtime.css": "1f44ab1fb2bb80bf1a3a6db7966a7b518582ca11",
+        "menu-app.js": "81b8868bda406709ae1eeffc3258c9cb405beced",
+        "scripts/visual-regression.mjs": "6f1b898d91582e73f39d53378d7bcffdae9ce193",
+        "scripts/capture-document-region.mjs": "4bad6abbf0ad70bf3fb3414b8bd9f45c72493c57",
+        "qa/visual-regression.json": "34ec71246200b80d00107353b981ad5ce10dd142",
+        "package-lock.json": "0410000a6bbf17d3d7fa610852238e7d155dacfa",
+        "integrity-manifest.json": "2ea13437535856cbcf8d2818fff37e7a7b5b9083"
+      },
+      "expectedFailures": [
+        {
+          "capture": "menu-full",
+          "viewport": "phone-320",
+          "reason": "dimension mismatch 320x11636 vs 320x11742"
+        },
+        {
+          "capture": "menu-share",
+          "viewport": "phone-320",
+          "reason": "dimension mismatch 280x511 vs 280x617"
+        },
+        {
+          "capture": "hero",
+          "viewport": "phone-360-short",
+          "totalPixels": 244440,
+          "maxDiffPixelRatio": 0.005391916216658485
+        },
+        {
+          "capture": "menu-share",
+          "viewport": "phone-360-short",
+          "reason": "dimension mismatch 320x496 vs 320x602"
+        },
+        {
+          "capture": "menu-full",
+          "viewport": "phone-390",
+          "reason": "dimension mismatch 390x11361 vs 390x11467"
+        },
+        {
+          "capture": "hero",
+          "viewport": "phone-390",
+          "totalPixels": 390000,
+          "maxDiffPixelRatio": 0.0033512820512820512
+        },
+        {
+          "capture": "menu-share",
+          "viewport": "phone-390",
+          "reason": "dimension mismatch 350x505 vs 350x611"
+        },
+        {
+          "capture": "menu-full",
+          "viewport": "tablet-768",
+          "reason": "dimension mismatch 768x13101 vs 768x13209"
+        },
+        {
+          "capture": "menu-share",
+          "viewport": "tablet-768",
+          "reason": "dimension mismatch 728x429 vs 728x537"
+        },
+        {
+          "capture": "hero",
+          "viewport": "laptop-1366",
+          "totalPixels": 1051820,
+          "maxDiffPixelRatio": 0.004708029891045996
+        },
+        {
+          "capture": "menu-share",
+          "viewport": "laptop-1366",
+          "reason": "dimension mismatch 1180x312 vs 1180x393"
+        },
+        {
+          "capture": "menu-full",
+          "viewport": "desktop-1440",
+          "reason": "dimension mismatch 1440x7445 vs 1440x7520"
+        },
+        {
+          "capture": "hero",
+          "viewport": "desktop-1440",
+          "totalPixels": 1584000,
+          "maxDiffPixelRatio": 0.0031325757575757576
+        },
+        {
+          "capture": "menu-share",
+          "viewport": "desktop-1440",
+          "reason": "dimension mismatch 1180x318 vs 1180x393"
+        }
+      ]
+    }
+  ]
+}
