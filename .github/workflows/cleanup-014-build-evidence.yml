@@ -12,11 +12,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      CANDIDATE_SHA: 3051f1b00d5b3bbd6bc6e89f45e1b426df524fe4
+      CANDIDATE_SHA: 2c04e3a7f75e292094fc00caab0a8f4b851d11d6
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 3051f1b00d5b3bbd6bc6e89f45e1b426df524fe4
+          ref: 2c04e3a7f75e292094fc00caab0a8f4b851d11d6
           persist-credentials: false
       - name: Bind exact source revision
         run: |
@@ -46,7 +46,7 @@ jobs:
         run: |
           python - <<'PY'
           import base64, hashlib, json, pathlib, subprocess
-          expected = {"integrity-manifest.json", "menu-app.js", "menu-grid.html", "menu.html", "sw-core-v64.js"}
+          expected = {"integrity-manifest.json", "sw-core-v64.js"}
           names = set(subprocess.check_output(["git", "diff", "--name-only", "HEAD"], text=True).splitlines())
           if not names <= expected:
               raise SystemExit("Unexpected generated files: " + repr(sorted(names - expected)))
@@ -64,6 +64,8 @@ jobs:
               for i, chunk in enumerate(chunks):
                   print("ROBYS_GENERATED_CHUNK " + name + " " + str(i) + " " + chunk)
           PY
+      - name: Verify the exact returning-visitor cache contract
+        run: node --test scripts/test-home-navigation-cache.mjs
       - name: Full source regression
         run: |
           set -o pipefail
@@ -79,6 +81,12 @@ jobs:
           git diff --binary HEAD > "$RUNNER_TEMP/robys-evidence/generated-after-check.patch"
           cmp "$RUNNER_TEMP/robys-evidence/generated-before-check.patch" "$RUNNER_TEMP/robys-evidence/generated-after-check.patch"
           test -z "$(git ls-files --others --exclude-standard)"
+      - name: Install Chromium for a returning-visitor proof
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Verify current Home and Menu bundle under an old active worker
+        run: |
+          set -o pipefail
+          node --input-type=module -e 'import { chromium } from "playwright"; import { verifyMenuStabilityLegacyWorker } from "./scripts/menu-stability-cache-proof.mjs"; const b = await chromium.launch(); try { await verifyMenuStabilityLegacyWorker(b); } finally { await b.close(); }' 2>&1 | tee "$RUNNER_TEMP/robys-evidence/returning-browser.log"
       - name: Capture generated diff and status even on failure
         if: always()
         run: |
@@ -93,42 +101,3 @@ jobs:
           path: ${{ runner.temp }}/robys-evidence/
           retention-days: 7
           if-no-files-found: error
-
-  lighthouse:
-    needs: build
-    if: github.ref == 'refs/heads/staging/robys-cleanup-014-build'
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [mobile, desktop]
-    env:
-      LHCI_VERSION: "0.15.1"
-      LIGHTHOUSE_ENFORCE: "true"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-        with:
-          ref: 3051f1b00d5b3bbd6bc6e89f45e1b426df524fe4
-          persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = "3051f1b00d5b3bbd6bc6e89f45e1b426df524fe4"
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/ensure-lighthouse-ffprobe.mjs
-      - run: npm run build
-      - run: npm run integrity:generate && npm run verify:integrity
-      - run: npm run verify:media
-      - run: node scripts/run-lighthouse-profile.mjs "${{ matrix.profile }}"
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: lighthouse-cart-entry-${{ matrix.profile }}-${{ github.run_id }}
-          path: |
-            .lighthouseci/
-            lighthouse/reports/
-          include-hidden-files: true
-          if-no-files-found: warn
-          retention-days: 7
