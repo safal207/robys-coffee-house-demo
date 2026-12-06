@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const pages = ["index.html", "menu.html", "menu-grid.html"];
+const pages = ["menu.html", "menu-grid.html"];
 const placeId = "ChIJpdkfSnH13BQRAEJUSGpYxNg";
 const reviewLinks = [
   "https://search.google.com/local/reviews?placeid=" + placeId,
@@ -35,7 +35,25 @@ test("homepage: photo menu is the first and primary hero action", () => {
   const hero = html.slice(start + '<div class="hero-actions">'.length, html.indexOf("</div>", start));
   assert.ok(hero.startsWith('<a class="button button-primary" href="menu.html" data-i18n="viewMenu">'));
   assert.ok(hero.includes('href="smart-choice/" data-smart-choice-entry'));
-  assert.ok(html.includes("maps?q=Roby%27s%20Coffee%20House"));
+});
+
+test("homepage: the approved original visit card and map return without review links", () => {
+  const html = readFileSync("index.html", "utf8");
+  const section = html.match(/<section class="section visit-section" id="visit"[^>]*>[\s\S]*?<\/section>/)?.[0];
+  assert.ok(section, "homepage must expose the visit section");
+  assert.doesNotMatch(section, /visit-review-actions|search\.google\.com\/local\/(?:reviews|writereview)/i);
+  assert.match(section, /class="map-live-frame"[^>]+src="https:\/\/maps\.google\.com\/maps\?q=Pazarc%C4%B1%2C%20U%C4%9Fur%20Mumcu%20Cd\.%2C%20Gazipa%C5%9Fa%2C%20Antalya&/);
+  const links = [...section.matchAll(/<a\b[^>]+href="(https:\/\/www\.google\.com\/maps\/dir\/[^"]+)"/g)];
+  assert.equal(links.length, 2, "visit card and map must retain their route links");
+  for (const [, href] of links) {
+    const route = new URL(href);
+    assert.equal(route.searchParams.get("api"), "1");
+    assert.equal(route.searchParams.get("destination"), "Roby's Coffee House Gazipasa");
+    assert.equal(route.searchParams.get("travelmode"), "driving");
+    assert.equal(route.searchParams.has("destination_place_id"), false, "visit routes must match the restored block");
+  }
+  assert.match(html, new RegExp('class="mobile-cta-route"[^>]+destination_place_id=' + placeId + '&travelmode=driving'),
+    "the exact-place route in the separate mobile dock must remain unchanged");
 });
 
 test("mobile menu feed preserves the same exact café destination as the homepage", () => {
