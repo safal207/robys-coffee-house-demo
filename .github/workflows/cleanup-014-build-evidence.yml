@@ -12,11 +12,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      CANDIDATE_SHA: 2c04e3a7f75e292094fc00caab0a8f4b851d11d6
+      CANDIDATE_SHA: c81247fe58fbdb9e5370c316f51bacf8e5cf09b8
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 2c04e3a7f75e292094fc00caab0a8f4b851d11d6
+          ref: c81247fe58fbdb9e5370c316f51bacf8e5cf09b8
           persist-credentials: false
       - name: Bind exact source revision
         run: |
@@ -66,6 +66,8 @@ jobs:
           PY
       - name: Verify the exact returning-visitor cache contract
         run: node --test scripts/test-home-navigation-cache.mjs
+      - name: Check preserved menu/hero and restored original map
+        run: node --test scripts/test-reyhan-handoff.mjs
       - name: Full source regression
         run: |
           set -o pipefail
