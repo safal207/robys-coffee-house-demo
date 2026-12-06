@@ -74,6 +74,18 @@ test('paths stay inside the repository and slash-aware globs do not overselect s
   assert.equal(matchesPath('src/aXjs', 'src/*.js'), false);
 });
 
+test('reviewed visual evidence triggers baseline comparison without owning unrelated files', () => {
+  for (const path of ['qa/reviewed-visual-changes.json', 'qa/reviewed-visual-changes.d/robys-530-menu-and-reviews-20261206.json']) {
+    const result = impactPlan(graph, [path]);
+    assertMappedPlan(result);
+    assert.deepEqual(result.directComponents, ['visual-review-evidence']);
+    assert.ok(result.externalChecks.includes('visual-baseline'), path);
+  }
+  for (const path of ['qa/reviewed-visual-changes.d/README.md', 'qa/reviewed-visual-changes.d/nested/record.json', 'qa/unregistered-review.json']) {
+    assert.throws(() => assertMappedPlan(impactPlan(graph, [path])), /unmapped changed paths/);
+  }
+});
+
 test('registry commands are argv, never shell input', () => {
   assert.deepEqual(commandArgv('npm run check', { check: 'node x' }), ['npm', 'run', 'check']);
   assert.deepEqual(commandArgv('node --test scripts/test-menu-feed.mjs').slice(1), ['--test', 'scripts/test-menu-feed.mjs']);

@@ -795,6 +795,15 @@
       ]
     },
     {
+      "id": "visual-review-evidence",
+      "label": "Reviewed visual changes bound to captured and verified source revisions",
+      "paths": [
+        "qa/reviewed-visual-changes.json",
+        "qa/reviewed-visual-changes.d/*.json"
+      ],
+      "dependsOn": []
+    },
+    {
       "id": "menu-nutrition",
       "label": "Example calorie portions, typical ingredients and qualified vitamin information in TR/EN/RU",
       "paths": [
@@ -1356,7 +1365,8 @@
         "gallery",
         "families-combos",
         "discover",
-        "dessert-story"
+        "dessert-story",
+        "visual-review-evidence"
       ],
       "execution": "existing-workflow",
       "browsers": [
