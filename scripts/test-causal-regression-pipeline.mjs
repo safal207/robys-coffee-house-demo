@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assertMappedPlan, checkedArtifact, collectReport as collectReportRaw, commandArgv, evaluateTimings as evaluateTimingsRaw, expectedTimingMatrix, impactPlan, matchesPath, safePath, validateGraph, verifyPlanIdentity, verifyReceipt as verifyReceiptRaw } from './causal-regression.mjs';
@@ -143,11 +144,13 @@ test('combined app inputs have narrow owners and preserve their actual menu and 
     assert.deepEqual(result.directComponents, owners, path);
     assert.deepEqual(result.unmappedPaths, [], path);
   }
-  const soundPaths = ['src/menu-feedback-entry.js', 'src/menu-feedback.js', 'menu-feedback.js', 'menu-feedback.css'];
+  const retiredSoundPaths = ['src/menu-feedback-entry.js', 'src/menu-feedback.js', 'menu-feedback.js', 'menu-feedback.css'];
   for (const path of ['src/menu-app.js', 'src/menu-feed.js']) {
-    assert.match(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'), /import "\.\/src\/menu-feedback-entry\.js"/);
+    assert.doesNotMatch(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'), /menu-feedback-entry\.js/);
   }
-  for (const path of soundPaths) {
+  // Legacy exact ownership is retained so deleting these assets still schedules
+  // both view-switch journeys rather than removing them from the impact plan.
+  for (const path of retiredSoundPaths) {
     const result = impactPlan(graph, [path]);
     for (const id of ['menu-switch-feed', 'menu-switch-list']) assert.ok(result.impactedJourneys.includes(id), `${path}: ${id}`);
     assert.ok(result.impactedComponents.includes('menu-list')); assert.ok(result.impactedComponents.includes('menu-feed'));
@@ -168,6 +171,32 @@ test('combined app inputs have narrow owners and preserve their actual menu and 
   assert.deepEqual(impactPlan(graph, [...Object.keys(combinedAppOwnership), unknown]).unmappedPaths, [unknown]);
 });
 
+
+test('retired sound sources retain literal deletion ownership but cannot be restored or hidden by a wildcard', () => {
+  const component = fixture => fixture.components.find(node => node.id === 'menu-view');
+  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const former = ['src/menu-feedback-entry.js', 'src/menu-feedback.js', 'menu-feedback.js'];
+  assert.deepEqual(component(graph).retiredPaths, former);
+  assert.doesNotThrow(() => validateGraph(graph, { files }));
+  for (const path of former) {
+    const plan = assertMappedPlan(impactPlan(graph, [path]));
+    assert.deepEqual(plan.directComponents, ['menu-view']);
+    assert.ok(plan.impactedJourneys.includes('menu-switch-feed'));
+    assert.ok(plan.impactedJourneys.includes('menu-switch-list'));
+    assert.throws(() => validateGraph(graph, { files: [...files, path] }), /Retired path is restored/);
+  }
+  const wildcard = structuredClone(graph);
+  component(wildcard).retiredPaths.push('src/menu-feedback*.js');
+  assert.throws(() => validateGraph(wildcard, { files }), /Retired path must be literal/);
+  const duplicate = structuredClone(graph);
+  component(duplicate).retiredPaths.push(former[0]);
+  assert.throws(() => validateGraph(duplicate, { files }), /Duplicate retired path/);
+  const overlap = structuredClone(graph);
+  component(overlap).paths.push('**/menu-feedback.*');
+  assert.throws(() => validateGraph(overlap, { files }), /Retired path overlaps an active source pattern/);
+  const unknown = 'src/menu-feedback-unregistered.js';
+  assert.throws(() => assertMappedPlan(impactPlan(graph, [unknown])), /unmapped changed paths/);
+});
 
 test('Dessert Stories ownership maps exact source and CI paths to real browser and visual evidence', () => {
   const storyInputs = [

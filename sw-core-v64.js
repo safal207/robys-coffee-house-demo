@@ -1,4 +1,4 @@
-const CACHE_VERSION = "robys-offline-v64-20260910-menu-truth-e5807aabe54b-pairing-css-882faab929d1-error-pages-v1-cashier-locale-v2-menu-share-4f662e6b236a-menu-feed-35e93510633c-quick-order-74261c25cbc9-coffee-paths-e0e89349a2f4-halloween-a4409c9e6351-home-navigation-7bb013338abc-family-menu-75947c63bb80-occasion-combos-2db7b6353689-custom-pair-7604c4bca192-menu-css-102e729b9428-shared-order-social-offer-cf339e8c8777-20260922-web-only-20260923-share-v4-f9eabd6dd869-b7b8c4df73db-96b566c9731e";
+const CACHE_VERSION = "robys-offline-v64-20260910-menu-truth-e5807aabe54b-pairing-css-882faab929d1-error-pages-v1-cashier-locale-v2-menu-share-4f662e6b236a-menu-feed-b4e049c34593-quick-order-74261c25cbc9-coffee-paths-e0e89349a2f4-halloween-a4409c9e6351-home-navigation-7bb013338abc-family-menu-75947c63bb80-occasion-combos-cf1477a3153a-custom-pair-0348fcf5af19-menu-css-723e9ebba033-shared-order-social-offer-cf339e8c8777-20260922-web-only-20260923-share-v4-f9eabd6dd869-b7b8c4df73db-96b566c9731e";
 const MENU_SHARE_PRODUCTS = {"pairing-offers--cool-lime-macaron-pairing":"pairing-offers:cool-lime-macaron-pairing","hot-coffee--espresso":"hot-coffee:espresso","brew-hot--filter-coffee":"brew-hot:filter-coffee","cold-coffee--iced-filter-coffee":"cold-coffee:iced-filter-coffee","refreshers--cool-lime":"refreshers:cool-lime","herbal-tea--beauty-tea-floral-white-tea":"herbal-tea:beauty-tea-floral-white-tea","desserts--san-sebastian-cheesecake":"desserts:san-sebastian-cheesecake","food--three-cheese-croissant":"food:three-cheese-croissant","pairing-offers--iced-san-sebastian-pairing":"pairing-offers:iced-san-sebastian-pairing","hot-coffee--americano":"hot-coffee:americano","brew-hot--turkish-coffee":"brew-hot:turkish-coffee","cold-coffee--iced-americano":"cold-coffee:iced-americano","refreshers--berry-hibiscus":"refreshers:berry-hibiscus","herbal-tea--tahiti-tea-hibiscus-lemongrass":"herbal-tea:tahiti-tea-hibiscus-lemongrass","desserts--lotus-cheesecake":"desserts:lotus-cheesecake","food--nutella-croissant":"food:nutella-croissant","hot-coffee--espresso-macchiato":"hot-coffee:espresso-macchiato","brew-hot--black-tea":"brew-hot:black-tea","cold-coffee--iced-caffe-latte":"cold-coffee:iced-caffe-latte","refreshers--mango-passionfruit":"refreshers:mango-passionfruit","herbal-tea--maroc-tea-mint-green-tea":"herbal-tea:maroc-tea-mint-green-tea","desserts--raspberry-cheesecake":"desserts:raspberry-cheesecake","food--white-cheese-baguette-sandwich":"food:white-cheese-baguette-sandwich","hot-coffee--cortado":"hot-coffee:cortado","brew-hot--hot-chocolate":"brew-hot:hot-chocolate","cold-coffee--flavoured-iced-caffe-latte":"cold-coffee:flavoured-iced-caffe-latte","refreshers--berry-lemonade":"refreshers:berry-lemonade","herbal-tea--relax-tea-lavender-rooibos":"herbal-tea:relax-tea-lavender-rooibos","desserts--chocolate-cake":"desserts:chocolate-cake","food--beef-sirloin-baguette-sandwich":"food:beef-sirloin-baguette-sandwich","hot-coffee--flat-white":"hot-coffee:flat-white","brew-hot--milk":"brew-hot:milk","cold-coffee--iced-mocha":"cold-coffee:iced-mocha","refreshers--pineapple-berry":"refreshers:pineapple-berry","herbal-tea--balance-tea-detox-green-tea":"herbal-tea:balance-tea-detox-green-tea","desserts--almond-tart":"desserts:almond-tart","food--sesame-simit":"food:sesame-simit","hot-coffee--cappuccino":"hot-coffee:cappuccino","brew-hot--salep":"brew-hot:salep","cold-coffee--white-chocolate-mocha":"cold-coffee:white-chocolate-mocha","refreshers--summer-pine":"refreshers:summer-pine","desserts--cake-roll":"desserts:cake-roll","hot-coffee--caramel-cappuccino":"hot-coffee:caramel-cappuccino","brew-hot--chai-tea-latte":"brew-hot:chai-tea-latte","cold-coffee--caffe-latte-frappe":"cold-coffee:caffe-latte-frappe","refreshers--tropical-mango":"refreshers:tropical-mango","desserts--mosaic-cake":"desserts:mosaic-cake","hot-coffee--caffe-latte":"hot-coffee:caffe-latte","cold-coffee--milkshake":"cold-coffee:milkshake","refreshers--strawberry-lime":"refreshers:strawberry-lime","desserts--tiramisu":"desserts:tiramisu","hot-coffee--chocolate-cookie-latte":"hot-coffee:chocolate-cookie-latte","refreshers--yuzu-popcorn":"refreshers:yuzu-popcorn","desserts--brownie":"desserts:brownie","hot-coffee--cinnamon-latte":"hot-coffee:cinnamon-latte","desserts--savoury-cookie":"desserts:savoury-cookie","hot-coffee--caramel-latte":"hot-coffee:caramel-latte","desserts--cookie":"desserts:cookie","hot-coffee--vanilla-latte":"hot-coffee:vanilla-latte","desserts--macaron":"desserts:macaron","hot-coffee--hazelnut-latte":"hot-coffee:hazelnut-latte","hot-coffee--caffe-mocha":"hot-coffee:caffe-mocha","hot-coffee--white-chocolate-mocha":"hot-coffee:white-chocolate-mocha"};
 const MENU_IMAGE_ASSETS = [
   "./src/products/menu-v1/brew-hot--black-tea.webp",
@@ -67,6 +67,7 @@ const CORE_ASSETS = [
   "./kids-menu.css?v=e2dec4adf195",
   "./",
   "./index.html",
+  "./home-runtime.css?v=866372979195",
   "./cashier.html",
   "./cashier.js?v=23580fb9061c",
   "./order-checkout.js?v=bc8d0193d64b",
@@ -82,9 +83,9 @@ const CORE_ASSETS = [
   "./src/products/family-sets-v1/simit-break.webp",
   "./src/products/family-sets-v1/milk-roll.webp",
   "./src/products/family-sets-v1/kids-box.webp",
-  "./menu-runtime.css?v=102e729b9428",
+  "./menu-runtime.css?v=723e9ebba033",
   "./menu-combos-ui.js?v=7ceff359f5a2",
-  "./menu-combos.css?v=088aee6de356",
+  "./menu-combos.css?v=efaec4ce44eb",
   "./combo-entry.css?v=da624d45b4d6",
   "./choice-help.js?v=df7a5e444d73",
   "./choice-help.css?v=6b3dac7b0da1",
@@ -106,13 +107,12 @@ const CORE_ASSETS = [
   "./smart-choice/photo-previews.js?v=a8f51a54c367",
   "./smart-choice/catalog.js?v=528b93ac0a04",
   "./menu-feed.html",
-  "./menu-feed.js?v=6e8e6ef81fa1",
+  "./menu-feed.js?v=52b6305bd6dd",
   "./src/menu-taste-wave.js?v=548993e880be",
-  "./menu-feed.css?v=25c29a11a19c",
+  "./menu-feed.css?v=9b89d1d36211",
   "./menu-view-mode.js?v=b6da8e94eb94",
   "./menu-share-entry.js?v=a7a7ede8582e",
   "./menu-share-entry.css?v=5be22dbb9b83",
-  "./menu-feedback.js?v=57d1a0c670f6",
   "./menu-feed-viewer.js?v=5f768fc6a5ff",
   "./src/products/quick-v1/sets-v1/cool-lime-macaron-256.webp",
   "./src/products/quick-v1/menu-v1/hot-coffee--espresso-256.webp",
@@ -129,6 +129,7 @@ const CORE_ASSETS = [
   "./menu-grid-prepaint.js?v=ce7b3f7dbe68",
   "./qa-enhancements.js?v=8df5423c5835",
   "./pairing-discovery.js?v=3534f00f4ef7",
+  "./menu-feed-lead-photo.js?v=15b53cfac5a1",
   "./menu.html",
   "./discover.html",
   "./404.html",
@@ -168,7 +169,7 @@ const CORE_ASSETS = [
   "./app.js?v=4358395df0b0",
   "./conversion.js?v=a0e1928a38c0",
   "./menu-ready.js",
-  "./menu-app.js?v=42f84de50e74",
+  "./menu-app.js?v=931261e92d9d",
   "./menu-pairing.js?v=bd8dad93ebae",
   "./menu-product-reveal.js?v=380bf5e9897b",
   "./menu-product-reveal-runtime.js?v=d96af1f2de0c",
@@ -255,6 +256,7 @@ async function cachedResponse(request) {
     url.pathname.endsWith("/seasonal-theme.js") ||
     url.pathname.endsWith("/seasonal.css") ||
     url.pathname.endsWith("/menu-runtime.css") ||
+    url.pathname.endsWith("/home-runtime.css") ||
     url.pathname.endsWith("/menu-family-ui.js") ||
     url.pathname.endsWith("/menu-family.css") ||
     url.pathname.endsWith("/kids-menu.css") ||
@@ -284,8 +286,8 @@ async function cachedResponse(request) {
     url.pathname.endsWith("/day-night-entry.js") ||
     url.pathname.endsWith("/menu-app.js") ||
     url.pathname.endsWith("/menu-feed.js") ||
+    url.pathname.endsWith("/menu-feed-lead-photo.js") ||
     url.pathname.endsWith("/src/menu-taste-wave.js") ||
-    url.pathname.endsWith("/menu-feedback.js") ||
     url.pathname.endsWith("/menu-feed-viewer.js") ||
     url.pathname.endsWith("/menu-view-mode.js") ||
     url.pathname.endsWith("/menu-feed.css") ||

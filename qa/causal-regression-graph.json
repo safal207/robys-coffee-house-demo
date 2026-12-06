@@ -13,6 +13,7 @@
         "scripts/build*.mjs",
         "scripts/menu-runtime-source.mjs",
         "scripts/menu-styles-bundle.mjs",
+        "scripts/home-styles-bundle.mjs",
         "scripts/test-menu-runtime-contract.mjs",
         "scripts/test-menu-styles-bundle.mjs"
       ],
@@ -73,6 +74,7 @@
         "scripts/test-home-navigation-browser.mjs",
         "scripts/test-test-design-fixes-browser.mjs",
         "index.html",
+        "home-runtime.css",
         "src/app.ts",
         "app.js",
         "src/bootstrap-v2.js",
@@ -164,7 +166,7 @@
     },
     {
       "id": "menu-view",
-      "label": "Feed/photos/list navigation context, remembered view and optional shared feedback",
+      "label": "Feed/photos/list navigation context, remembered view and silent feedback",
       "paths": [
         "menu-grid.html",
         "menu-grid.css",
@@ -174,13 +176,15 @@
         "src/menu-view-mode.js",
         "src/menu-view-prefetch.js",
         "menu-view-mode.js",
-        "src/menu-feedback-entry.js",
-        "src/menu-feedback.js",
-        "menu-feedback.js",
         "menu-feedback.css",
         "scripts/test-menu-feedback.mjs",
         "scripts/test-menu-grid-merchandising-browser.mjs",
         "menu-grid-prepaint.js"
+      ],
+      "retiredPaths": [
+        "src/menu-feedback-entry.js",
+        "src/menu-feedback.js",
+        "menu-feedback.js"
       ],
       "dependsOn": [
         "build",
@@ -194,6 +198,7 @@
         ".github/workflows/order-reliability.yml",
         "menu-feed.html",
         "menu-feed.js",
+        "menu-feed-lead-photo.js",
         "menu-feed.css",
         "src/menu-feed.js",
         "src/menu-taste-wave.js",
@@ -559,6 +564,7 @@
         "social-offer.js",
         "src/social-offer.ts",
         "social-offer.css",
+        "scripts/verify-social-offer.mjs",
         "menu-preview.css"
       ],
       "dependsOn": [
@@ -766,6 +772,7 @@
         ".github/workflows/visual-regression.yml",
         ".github/workflows/dependency-build-edges.yml",
         "scripts/visual-regression.mjs",
+        "scripts/verify-ai-style-review-matrix.mjs",
         "qa.js",
         "src/qa.js",
         ".github/workflows/causal-regression.yml",

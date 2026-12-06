@@ -107,6 +107,14 @@ for (const name of ["menu-stability", "final-qa", "community-reel"]) {
     "index.html": "<main>Menu</main>", [`${name}.css`]: "body{color:red}"
   }, [`${name}.css`]);
 }
+check("the home bundle retains its reachable authored CSS", {
+  "index.html": '<link rel="stylesheet" href="home-runtime.css?v=fixture">',
+  "home-runtime.css": "body{color:red}", "coffee-paths.css": "body{color:red}"
+}, [], [["home-runtime.css", "coffee-paths.css"]]);
+check("a detached home bundle cannot retain its authored CSS", {
+  "index.html": "<main>Home</main>",
+  "home-runtime.css": "body{color:red}", "coffee-paths.css": "body{color:red}"
+}, ["home-runtime.css", "coffee-paths.css"]);
 check("reached bootstrap retains its readable input", {
   "index.html": '<script src="bootstrap-v2.js"></script>',
   "bootstrap-v2.js": 'document.documentElement.classList.add("js");',

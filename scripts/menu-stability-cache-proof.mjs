@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { HOME_STYLESHEET_FILE, compileHomeStylesBundle } from "./home-styles-bundle.mjs";
 
 // Reproduce a returning client whose installed worker still ignores query strings.
 // The update endpoint stays unavailable so the first menu navigation must work
@@ -86,15 +87,15 @@ self.addEventListener("fetch", event => event.respondWith((async () => {
         (await fetch(`/${asset}.css?v=new-content-revision`)).text(), name);
       assert.equal(stale, legacyCss, `Old worker must defeat a query-only bump for ${name}`);
     }
-    const landingResponses = landingStyles.map((name) => page.waitForResponse((response) =>
-      new URL(response.url()).pathname === `/${name}-v2.css`));
+    const landingResponse = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === `/${HOME_STYLESHEET_FILE}`).then(async (response) =>
+      ({ response, body: await response.body() }));
     await page.goto(`${origin}/index.html?entry=off`, { waitUntil: "domcontentloaded" });
-    for (const [index, name] of landingStyles.entries()) {
-      const response = await landingResponses[index];
-      assert.equal(response.fromServiceWorker(), true, `${name} must pass through the unchanged legacy worker`);
-      assert.equal(await response.text(), await readFile(resolve(root, `${name}.css`), "utf8"),
-        `First landing navigation must receive approved ${name} bytes`);
-    }
+    const { response: homeResponse, body: homeBody } = await landingResponse;
+    assert.equal(homeResponse.fromServiceWorker(), true, "Home bundle must pass through the unchanged legacy worker");
+    assert.equal(homeResponse.status(), 200, "The first home bundle response must succeed");
+    assert.deepEqual(homeBody, compileHomeStylesBundle(root),
+      "First landing navigation must receive the complete approved bundle bytes");
 
     const cssResponsePromise = page.waitForResponse((response) =>
       new URL(response.url()).pathname === "/menu-runtime.css").then(async (response) => ({

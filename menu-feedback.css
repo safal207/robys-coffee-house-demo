@@ -1,8 +1,4 @@
 /* Small, interruptible feedback: actions run immediately on activation. */
-.menu-sound-toggle{display:grid;place-items:center;flex:0 0 44px;width:44px;min-height:44px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--ink,#2f2725);font:700 23px/1 sans-serif;cursor:pointer}
-.menu-sound-toggle[aria-pressed=false]{opacity:.6;text-decoration:line-through;text-decoration-thickness:1px}
-.menu-sound-toggle[aria-pressed=true]{background:var(--ink,#2f2725);color:#fff}
-.menu-sound-toggle:focus-visible{outline:2px solid var(--ruby,#e21b23);outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){
   :is(.menu-page,.feed-page) :is(button,a.button,a[data-menu-view],.menu-family-link,.feed-collections a,.feed-intro-link,.feed-smart-choice,.menu-smart-choice-link){transition:scale .12s ease-out,transform .12s ease-out,opacity .12s ease-out,background-color .16s ease-out,color .16s ease-out,border-color .16s ease-out}
   :is(.menu-page,.feed-page) :is(button,a.button,a[data-menu-view],.menu-family-link,.feed-collections a,.feed-intro-link,.feed-smart-choice,.menu-smart-choice-link):active:not(:disabled):not([aria-disabled=true]){scale:.97}

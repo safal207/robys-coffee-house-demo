@@ -162,7 +162,6 @@ html.taste-wave-open,html.taste-wave-open body{overflow:hidden}
   .feed-page .feed-tools{flex-wrap:wrap;gap:5px;padding:2px 9px 3px}
   .feed-page .feed-view-switch{flex:1 1 auto;min-width:190px;width:auto;max-width:100%;flex-wrap:nowrap;overflow:visible}
   .feed-page .feed-view-switch a{flex:0 1 auto;min-width:44px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.15;padding-inline:6px}
-  .feed-page .feed-view-switch .menu-sound-toggle{flex:0 0 44px;min-width:44px}
   .feed-page .feed-tool-actions{flex:0 0 auto;gap:5px;margin-left:auto}
   .feed-page .feed-tool-button{min-width:44px;padding:7px}
   .feed-page .my-feed-entry{margin:2px 12px}

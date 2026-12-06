@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { HOME_STYLE_INPUTS, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
 
 const matrix = JSON.parse(readFileSync("qa/ai-style-review-matrix.json", "utf8"));
 const uiUx = JSON.parse(readFileSync("qa/ui-ux-matrix.json", "utf8"));
@@ -115,7 +116,7 @@ record("gpt", [
   ["canonical Instagram profile exists in menu", hasCanonicalInstagramLiteral(menuHtml)],
   ["canonical Instagram profile exists in typed social source", hasCanonicalInstagramLiteral(socialSource)],
   ["menu route renders a substantial product set before filtering", uiRunner.includes("initialCount > 10")],
-  ["changed UI styles use content-revisioned URLs", /social-offer\.css\?v=[0-9a-f]{12}/i.test(indexHtml) && /discover\.css\?v=[0-9a-f]{12}/i.test(discoverHtml)]
+  ["changed UI styles use content-revisioned URLs", HOME_STYLE_INPUTS.includes("social-offer.css") && indexHtml.includes(verifyHomeStylesBundle().href) && /discover\.css\?v=[0-9a-f]{12}/i.test(discoverHtml)]
 ]);
 
 const humanMaintainer = reviewerRoster.reviewers.find((reviewer) => reviewer.id === "human-maintainer");

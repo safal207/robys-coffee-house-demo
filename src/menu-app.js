@@ -1,7 +1,6 @@
 import { menuCategories, menuCopy } from "./menu-catalog.js?v=3132b4dc1273";
 import "./menu-search-clear.js";
 import "./src/choice-help-entry.js";
-import "./src/menu-feedback-entry.js";
 import { canWarmMenu } from "./src/menu-view-prefetch.js";
 import { createMenuActionsLoader } from "./src/menu-actions-loader.js";
 

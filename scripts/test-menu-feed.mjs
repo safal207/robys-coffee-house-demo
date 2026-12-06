@@ -122,12 +122,12 @@ test("menu startup discovers exact modules early and optional viewers remain laz
     assert.equal((html.match(new RegExp(`src="${entry.replaceAll(".", "\\.")}\\?`, "g")) ?? []).length, 1);
     assert.match(head, /<script type="module" src="menu-(?:app|feed)\.js\?v=[a-f0-9]{12}">/);
     assert.doesNotMatch(head, /blocking="render"/);
-    assert.equal((html.match(/class="menu-sound-toggle"/g) ?? []).length, 1);
+    assert.doesNotMatch(html, /menu-sound-toggle/);
   }
   const feed = readFileSync("menu-feed.js", "utf8");
   assert.match(feed, /import\("\.\/menu-feed-viewer\.js\?v=[a-f0-9]{12}"\)/);
   assert.doesNotMatch(feed, /feed-viewer-stage|feed-viewer-image|createOscillator/);
-  for (const file of ["menu-feedback.js", "menu-feed-viewer.js"]) {
+  for (const file of ["menu-feed-viewer.js"]) {
     const source = readFileSync(`src/${file}`, "utf8");
     assert.equal(readFileSync(file, "utf8"), compileMenuRuntime(source));
     const revision = createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 12);

@@ -7,11 +7,18 @@ import { sharedMenuCatalogPlugin, sharedSmartChoiceCatalogPlugin } from "./smart
 import { sharedPhotoPreviewsPlugin } from "./smart-choice-photos-external.mjs";
 import { MENU_STYLESHEET_FILE, MENU_STYLE_INPUTS, compileMenuStylesBundle, verifyMenuStylesBundle, readMenuStylesBundleInputs } from "./menu-styles-bundle.mjs";
 
+import { HOME_STYLESHEET_FILE, compileHomeStylesBundle, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
+
 await import("./build-counter.mjs");
 
 const menuCatalogRevision = revisionFor("menu-catalog.js");
-writeFileSync("menu-feedback.js", compileMenuRuntime(readFileSync("src/menu-feedback.js", "utf8")));
-const menuFeedbackRevision = revisionFor("menu-feedback.js");
+const { menuCategories: storyCategories } = await import("../menu-catalog.js");
+const { feedProducts: storyProducts } = await import("../src/menu-feed-model.js");
+const storyCatalog = storyProducts(storyCategories);
+const feedLeadPhoto = storyCatalog[0]?.image;
+if (!/^src\/products\/[a-z0-9/-]+\.webp$/.test(feedLeadPhoto)) throw new Error("Missing safe default feed photo");
+const feedLeadPhotoScript = "menu-feed-lead-photo.js";
+const feedLeadPhotoRevision = revisionFor(feedLeadPhotoScript);
 writeFileSync("menu-feed-viewer.js", compileMenuRuntime(readFileSync("src/menu-feed-viewer.js", "utf8")));
 const menuFeedViewerRevision = revisionFor("menu-feed-viewer.js");
 let viewerEntry = readFileSync("src/menu-feed-viewer-entry.js", "utf8");
@@ -19,11 +26,6 @@ viewerEntry = synchronizeModuleImport(viewerEntry, "menu-feed-viewer.js", menuFe
 viewerEntry = viewerEntry.replace(/new URL\("\.\/menu-feed-viewer\.js(?:\?v=[^"]*)?", import\.meta\.url\)/,
   `new URL("./menu-feed-viewer.js?v=${menuFeedViewerRevision}", import.meta.url)`);
 writeFileSync("src/menu-feed-viewer-entry.js", viewerEntry);
-let feedbackEntry = readFileSync("src/menu-feedback-entry.js", "utf8");
-feedbackEntry = synchronizeModuleImport(feedbackEntry, "menu-feedback.js", menuFeedbackRevision);
-feedbackEntry = feedbackEntry.replace(/new URL\("\.\/menu-feedback\.js(?:\?v=[^"]*)?", import\.meta\.url\)/,
-  `new URL("./menu-feedback.js?v=${menuFeedbackRevision}", import.meta.url)`);
-writeFileSync("src/menu-feedback-entry.js", feedbackEntry);
 for (const file of ["src/menu-app.js", "menu-product-reveal-runtime.js", "discover-v2.js", "discover-deck.js"]) {
   const source = readFileSync(file, "utf8").replace(/(from\s*["']\.\/menu-catalog\.js)(?:\?[^"']*)?(["'])/g, `$1?v=${menuCatalogRevision}$2`);
   writeFileSync(file, source);
@@ -404,6 +406,8 @@ const landingCacheStyles = ["final-qa", "community-reel"].map((name) => {
   writeFileSync(target, readFileSync(`${name}.css`));
   return { name, target, revision: revisionFor(target) };
 });
+writeFileSync(HOME_STYLESHEET_FILE, compileHomeStylesBundle());
+const homeStylesRevision = revisionFor(HOME_STYLESHEET_FILE);
 const menuPremiumRevision = revisionFor("menu-premium.css");
 writeFileSync("pairing-discovery.js", compileMenuRuntime(readFileSync("src/pairing-discovery.js", "utf8")));
 const pairingDiscoveryRevision = revisionFor("pairing-discovery.js");
@@ -466,16 +470,10 @@ const experienceStateCssRevision = revisionFor("experience/experience-state.css"
 const experienceCinematicCssRevision = revisionFor("experience/cinematic-environments.css");
 
 let html = readFileSync("index.html", "utf8");
-for (const { name, target, revision } of landingCacheStyles) {
-  html = html.replace(`href="${name}.css`, `href="${target}`);
-  html = synchronizeStylesheet(html, target, revision);
-}
 html = synchronizeBlockingScript(html, "bootstrap-v2.js", bootstrapRevision);
 html = synchronizeModuleScript(html, "qa.js", qaRevision);
 html = synchronizeStylesheet(html, "styles-v2.css", baseStylesRevision);
-html = synchronizeStylesheet(html, "mobile.css", mobileStylesRevision);
-html = synchronizeStylesheet(html, "menu-preview.css", menuPreviewRevision);
-html = synchronizeStylesheet(html, "coffee-paths.css", coffeePathsRevision);
+html = synchronizeStylesheet(html, HOME_STYLESHEET_FILE, homeStylesRevision);
 html = synchronizeScript(html, "app.js", appRevision);
 html = synchronizeScript(html, "featured-gallery.js", galleryRevision);
 html = synchronizeScript(html, "social-offer.js", socialOfferRevision);
@@ -521,6 +519,8 @@ feedHtml = synchronizeModuleScript(feedHtml, "menu-view-mode.js", menuViewModeRe
 feedHtml = synchronizeStylesheet(feedHtml, "menu-feed.css", menuFeedCssRevision);
 feedHtml = synchronizeStylesheet(feedHtml, MENU_STYLESHEET_FILE, menuStylesRevision);
 feedHtml = synchronizeMenuPreloads(feedHtml, [["menu-catalog.js", menuCatalogRevision], ["menu-feed.js", menuFeedRevision]]);
+feedHtml = feedHtml.replace("<!-- menu startup modules -->",
+  `<!-- menu startup modules -->\n  <script async src="${feedLeadPhotoScript}?v=${feedLeadPhotoRevision}" data-lead-photo="${feedLeadPhoto}"></script>`);
 writeFileSync("menu-feed.html", feedHtml);
 const { menuShareProducts } = await import("./build-menu-share-pages.mjs");
 const menuShareEntryRevision = revisionFor("menu-share-entry.js");
@@ -568,7 +568,7 @@ cashierHtml = synchronizeModuleScript(cashierHtml, "cashier.js", cashierRevision
 writeFileSync("cashier.html", cashierHtml);
 
 // Keep all customer selection surfaces on the same helper and entry styles.
-// The menu retains one blocking stylesheet, including these authored layers.
+// The landing page and menu include their authored helper styles in their blocking bundles.
 const choiceSurfaces = ["index.html", "menu.html", "discover.html", "experience/index.html", "smart-choice/index.html", "ru/coffee-gazipasa.html"];
 for (const file of choiceSurfaces) {
   const prefix = file.includes("/") ? "../" : "";
@@ -583,13 +583,13 @@ for (const file of choiceSurfaces) {
     }
     page = synchronizeBlockingScript(page, `${prefix}seasonal-theme.js`, seasonalThemeRevision);
   }
-  if (file !== "menu.html") {
+  if (!["index.html", "menu.html"].includes(file)) {
     if (!page.includes(`href="${prefix}seasonal.css`)) page = page.replace("</head>", `  <link rel="stylesheet" href="${prefix}seasonal.css" />\n</head>`);
     page = synchronizeStylesheet(page, `${prefix}seasonal.css`, seasonalCssRevision);
     if (!page.includes(`${prefix}choice-help.css`)) page = page.replace("</head>", `  <link rel="stylesheet" href="${prefix}choice-help.css" />\n</head>`);
     page = synchronizeStylesheet(page, `${prefix}choice-help.css`, choiceHelpCssRevision);
-    page = synchronizeStylesheet(page, `${prefix}combo-entry.css`, comboEntryCssRevision);
   }
+  if (file !== "menu.html") page = synchronizeStylesheet(page, `${prefix}combo-entry.css`, comboEntryCssRevision);
   if (["index.html", "menu.html"].includes(file)) {
     page = page.replace(/\s*<script type="module" src="choice-help-entry\.js(?:\?[^\"]*)?"><\/script>/, "");
   } else {
@@ -625,12 +625,9 @@ const familyPhotoAssets = [
 ];
 const comboPhotoAssets = ["student", "cycle", "rain", "tea", "refresh", "together", "family", "local", "go", "morning", "sweet", "hearty"]
   .map(id => `src/products/occasion-sets-v1/${id}.webp`);
-const { menuCategories: storyCategories } = await import("../menu-catalog.js");
-const { feedProducts: storyProducts } = await import("../src/menu-feed-model.js");
-const storyCatalog = storyProducts(storyCategories);
 const storyCoverAssets = storyCategories.map(category => storyCatalog.find(product => product.category.id === category.id)?.image)
   .filter(Boolean).map(source => source.replace("/products/", "/products/quick-v1/").replace(/\.webp$/, "-256.webp"));
-for (const asset of ["pairing-discovery.js", "qa-enhancements.js", "menu-grid.html", "menu-grid.css", "menu-grid-prepaint.js", "menu-grid-merchandising.js", "menu-feed-viewer.js", "menu-feedback.js", "menu-share-entry.js", "menu-share-entry.css", "menu-feed.html", "menu-feed.js", "menu-feed.css", "menu-view-mode.js", "kids-menu.css", "smart-choice/photo-previews.js", "smart-choice/catalog.js", MENU_STYLESHEET_FILE, "seasonal-theme.js", "seasonal.css", "cashier.html", "cashier.js", "order-checkout.js", "order-checkout.css", "order-storage.js", "menu-order-ui.js", "menu-family-ui.js", "menu-family.css",
+for (const asset of ["pairing-discovery.js", "qa-enhancements.js", "menu-grid.html", "menu-grid.css", "menu-grid-prepaint.js", "menu-grid-merchandising.js", "menu-feed-viewer.js", "menu-share-entry.js", "menu-share-entry.css", "menu-feed.html", "menu-feed.js", feedLeadPhotoScript, "menu-feed.css", "menu-view-mode.js", "kids-menu.css", "smart-choice/photo-previews.js", "smart-choice/catalog.js", MENU_STYLESHEET_FILE, "seasonal-theme.js", "seasonal.css", "cashier.html", "cashier.js", "order-checkout.js", "order-checkout.css", "order-storage.js", "menu-order-ui.js", "menu-family-ui.js", "menu-family.css",
   "menu-combos-ui.js", "menu-combos.css", "combo-entry.css", "choice-help-entry.js", "choice-help.js", "choice-help.css", "discover-copy.js", ...comboPhotoAssets,
   "src/products/quick-choice-v1/coffee.webp", "src/products/quick-choice-v1/tea.webp", "src/products/quick-choice-v1/cold.webp", ...familyPhotoAssets, ...storyCoverAssets]) {
   if (!serviceWorker.includes(`"./${asset}`)) serviceWorker = serviceWorker.replace('"./menu.html"', `"./${asset}",\n  "./menu.html"`);
@@ -714,6 +711,7 @@ for (const [filePath, revision] of [
   ["morning-entry-v2.js", morningEntryRevision],
   ["takeaway-entry.js", takeawayEntryRevision],
   ["styles-v2.css", baseStylesRevision],
+  [HOME_STYLESHEET_FILE, homeStylesRevision],
   ["mobile.css", mobileStylesRevision],
   ["menu-preview.css", menuPreviewRevision],
   ["app.js", appRevision],
@@ -729,8 +727,8 @@ for (const [filePath, revision] of [
   ["pairing-discovery.js", pairingDiscoveryRevision],
   ["menu-app.js", menuAppRevision],
   ["menu-feed.js", menuFeedRevision],
+  [feedLeadPhotoScript, feedLeadPhotoRevision],
   ["src/menu-taste-wave.js", tasteWaveRevision],
-  ["menu-feedback.js", menuFeedbackRevision],
   ["menu-feed-viewer.js", menuFeedViewerRevision],
   ["menu-view-mode.js", menuViewModeRevision],
   ["menu-feed.css", menuFeedCssRevision],
@@ -777,6 +775,7 @@ for (const [filePath, revision] of [
 }
 writeFileSync("sw-core-v64.js", serviceWorker);
 verifyMenuStylesBundle(readMenuStylesBundleInputs());
+verifyHomeStylesBundle();
 
 console.log(
   `Built app.js (${appRevision}), bootstrap-v2.js (${bootstrapRevision}), morning-entry-v2.js (${morningEntryRevision}), styles-v2.css (${baseStylesRevision}), ` +

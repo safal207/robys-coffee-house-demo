@@ -1,3 +1,4 @@
+import { HOME_STYLE_INPUTS, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
 import "./verify-critical-user-journeys.mjs";
 import "./verify-p1-interface-contracts.mjs";
 import "./verify-seo-content-deploy.mjs";
@@ -141,7 +142,7 @@ assert(new Set(sourceImages).size === sourceImages.length, "FEATURED-001", "Type
 assert(staticCards.length === expectedOrder.length, "FEATURED-001", `Static fallback must expose exactly ${expectedOrder.length} poster cards, found ${staticCards.length}`);
 assert(!html.includes("featured-card--overview"), "FEATURED-001", "Cafe overview must not return to the product feed");
 assert(html.includes('src="featured-gallery.js?v='), "FEATURED-001", "Typed gallery runtime is not loaded");
-assert(html.includes('href="featured-gallery.css?v='), "FEATURED-001", "Typed gallery stylesheet is not loaded");
+assert(HOME_STYLE_INPUTS.includes("featured-gallery.css") && html.includes('href="' + verifyHomeStylesBundle().href + '"'), "FEATURED-001", "Typed gallery stylesheet is not loaded");
 assert(!html.includes('src="featured-strip.js'), "FEATURED-001", "Legacy featured-strip runtime must stay disconnected");
 assert(featuredCss.includes("grid-template-columns:minmax(0,1fr)!important"), "FEATURED-001", "Mobile feed must use one stable column");
 assert(featuredCss.includes("aspect-ratio:1/1"), "FEATURED-001", "Poster frames must preserve a calm square canvas");
@@ -153,13 +154,13 @@ const dockOverrideRule = cssRules(mobileDockScope, "html body.featured-gallery-a
 assert(dockOverrideRule.includes("transform:none!important"), "FEATURED-001", "Gallery-active dock override must cancel the legacy translation inside max-width:680px");
 assert(dockOverrideRule.includes("opacity:1!important"), "FEATURED-001", "Gallery-active dock override must keep visit actions visible inside max-width:680px");
 assert(dockOverrideRule.includes("pointer-events:auto!important"), "FEATURED-001", "Gallery-active dock override must keep visit actions clickable inside max-width:680px");
-const htmlCssRevision = html.match(/brand-photo-logo\.css\?v=([^"']+)/)?.[1] ?? "";
 const serviceWorkerCssRevision = serviceWorker.match(/brand-photo-logo\.css\?v=([^"']+)/)?.[1] ?? "";
-assert(Boolean(htmlCssRevision), "FEATURED-001", "Home must statically link a revisioned shared UX stylesheet");
-assert(htmlCssRevision === EXPECTED_UX_CSS_REVISION, "FEATURED-001", `Home must pin the reviewed UX stylesheet revision ${EXPECTED_UX_CSS_REVISION}, found ${htmlCssRevision || "missing"}`);
+assert(HOME_STYLE_INPUTS.includes("brand-photo-logo.css") && html.includes(verifyHomeStylesBundle().href),
+  "FEATURED-001", "Home must statically deliver the complete reviewed shared UX stylesheet in its revisioned bundle");
+assert(brandCss.includes(`robys-compact-master-v1.svg?v=${EXPECTED_UX_CSS_REVISION}`),
+  "FEATURED-001", "Bundled home UX styles must retain the approved compact brand asset revision");
 assert(serviceWorkerCssRevision === EXPECTED_UX_CSS_REVISION, "FEATURED-001", `Service Worker must precache the reviewed UX stylesheet revision ${EXPECTED_UX_CSS_REVISION}, found ${serviceWorkerCssRevision || "missing"}`);
-assert(htmlCssRevision === serviceWorkerCssRevision, "FEATURED-001", `Shared UX stylesheet revision mismatch: html=${htmlCssRevision || "missing"}, service-worker=${serviceWorkerCssRevision || "missing"}`);
-assert(!/brand-photo-logo\.css\?v=/.test(bootstrapRuntime), "FEATURED-001", "Bootstrap must not duplicate the statically linked identity stylesheet");
+assert(!/(?:brand-photo-logo|home-runtime)\.css\?v=/.test(bootstrapRuntime), "FEATURED-001", "Bootstrap must not duplicate the statically linked identity stylesheet");
 const exactRevisionMatch = serviceWorker.match(/const\s+requiresExactRevision\s*=\s*(?<predicate>[\s\S]*?);\s*if\s*\(\s*requiresExactRevision\s*\)/u);
 const exactRevisionPredicate = stripJavaScriptComments(exactRevisionMatch?.groups?.predicate ?? "");
 assert(Boolean(exactRevisionPredicate), "FEATURED-001", "Service Worker must define the requiresExactRevision predicate before its guarded cache branch");

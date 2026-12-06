@@ -1,5 +1,4 @@
 import { menuCategories, menuCopy } from "./menu-catalog.js?v=3132b4dc1273";
-import "./src/menu-feedback-entry.js";
 import { feedProducts, filterFeed, quoteFeedOrder } from "./src/menu-feed-model.js";
 import { createFeedEngagement } from "./src/menu-feed-engagement.js";
 import { parseFeedEntry, feedShareUrl, selectActiveFeedIndex, visibleFeedCardBounds } from "./src/menu-feed-navigation.js";
@@ -117,11 +116,12 @@ if (!entry.productId) searchInput.value = Array.from((new URL(location.href).sea
 const initialLead = productIndex.get(entry.productId) ?? filterFeed(products, entry.category, searchInput.value)[0];
 if (initialLead) {
   const hint = document.createElement("link");
-  if ("imageSrcset" in hint) {
+  if ("imageSrcset" in hint && !document.querySelector("link[data-menu-feed-lead]")) {
     hint.rel = "preload"; hint.as = "image"; hint.fetchPriority = "high";
     hint.imageSizes = "(max-width: 460px) 100vw, 460px";
     const compact = initialLead.image.replace("/products/", "/products/quick-v1/").replace(/\.webp$/, "-512.webp");
     hint.imageSrcset = `${compact} 512w, ${initialLead.image} 1024w`;
+    hint.dataset.menuFeedLead = "";
     hint.href = initialLead.image; document.head.append(hint);
   }
 }

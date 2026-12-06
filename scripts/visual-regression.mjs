@@ -249,6 +249,55 @@ function captureName(capture, viewport) {
   return `${capture.id}__${viewport.id}.png`;
 }
 
+// Keep this independent of both screenshot subjects. It matches the existing
+// gallery rendered-price assertion and SOCIAL-OFFER-001's canonical products.
+const expectedOffer = { product: "Lotus Cheesecake + Latte", price: "370 ₺" };
+
+async function captureSocialOffer(page, locator, filePath) {
+  const box = () => locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      x: rect.x + window.scrollX, y: rect.y + window.scrollY,
+      width: rect.width, height: rect.height,
+      product: element.querySelector(".social-offer-product")?.textContent?.trim() ?? null,
+      price: element.querySelector(".social-offer-price")?.textContent?.trim() ?? null
+    };
+  });
+
+  const before = await box();
+  const offset = Math.ceil(before.y) - before.y;
+  const priorPadding = await page.locator("body").evaluate((body, adjustment) => {
+    const previous = {
+      value: body.style.getPropertyValue("padding-top"),
+      priority: body.style.getPropertyPriority("padding-top")
+    };
+    if (adjustment) {
+      const current = Number.parseFloat(getComputedStyle(body).paddingTop);
+      body.style.setProperty("padding-top", `${current + adjustment}px`, "important");
+    }
+    return previous;
+  }, offset);
+
+  try {
+    const aligned = await box();
+    // Normalize only the pixel phase of this isolated screenshot. Keeping the
+    // normal document flow preserves every row, including the bottom edge.
+    if (Math.abs(aligned.y - Math.ceil(before.y)) > 1e-6
+      || aligned.x !== before.x || aligned.width !== before.width || aligned.height !== before.height) {
+      throw new Error("VISUAL-OFFER-001: integer phase must preserve the complete promo box");
+    }
+    await locator.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(80);
+    await locator.screenshot({ path: filePath, animations: "disabled" });
+    return { before, aligned, offset };
+  } finally {
+    await page.locator("body").evaluate((body, previous) => {
+      if (previous.value) body.style.setProperty("padding-top", previous.value, previous.priority);
+      else body.style.removeProperty("padding-top");
+    }, priorPadding);
+  }
+}
+
 async function captureMatrix(browser, baseUrl, destination) {
   const captures = [];
 
@@ -282,6 +331,7 @@ async function captureMatrix(browser, baseUrl, destination) {
       const fileName = captureName(capture, viewport);
       const filePath = path.join(destination, fileName);
 
+      let offerEvidence;
       if (capture.selector) {
         const locator = page.locator(capture.selector).first();
         await locator.waitFor({ state: "visible", timeout: 10000 });
@@ -296,6 +346,8 @@ async function captureMatrix(browser, baseUrl, destination) {
           });
           if (skipLinkVisible) throw new Error(`VISUAL-REGION-001: skip-link overlaps the viewport before ${capture.id}`);
           await captureDocumentRegion(page, locator, filePath);
+        } else if (capture.id === "social-offer") {
+          offerEvidence = await captureSocialOffer(page, locator, filePath);
         } else {
           await locator.scrollIntoViewIfNeeded();
           await page.waitForTimeout(80);
@@ -306,7 +358,7 @@ async function captureMatrix(browser, baseUrl, destination) {
         else await page.screenshot({ path: filePath, fullPage: Boolean(capture.fullPage), animations: "disabled" });
       }
 
-      captures.push({ capture, viewport, fileName, filePath });
+      captures.push({ capture, viewport, fileName, filePath, offerEvidence });
     }
 
     await context.close();
@@ -387,6 +439,21 @@ try {
       path.join(output.diff, baselineCapture.fileName),
       maxDiffPixelRatio
     );
+
+    if (baselineCapture.capture.id === "social-offer") {
+      const offer = (entry) => entry.offerEvidence?.before;
+      const matchesContract = (facts) =>
+        facts?.product === expectedOffer.product && facts?.price === expectedOffer.price;
+      comparison.offerEvidence = {
+        expected: expectedOffer,
+        baseline: baselineCapture.offerEvidence,
+        current: currentCapture.offerEvidence
+      };
+      if (!matchesContract(offer(baselineCapture)) || !matchesContract(offer(currentCapture))) {
+        comparison.passed = false;
+        comparison.reason = "VISUAL-OFFER-001: rendered product or price differs from the independent offer contract";
+      }
+    }
 
     results.push({
       id: baselineCapture.capture.id,

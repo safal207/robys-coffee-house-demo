@@ -2052,43 +2052,39 @@ try {
     await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     const page = await context.newPage(); page.setDefaultTimeout(15000);
     const errors = [], audioRequests = []; observeErrors(page, errors);
-    page.on("request", request => { if (new URL(request.url()).pathname === "/menu-feedback.js") audioRequests.push(request.url()); });
+    await context.addInitScript(() => {
+      // Model returning visitors who opted in before the feature was retired.
+      localStorage.setItem("robys-menu-sound", "on");
+      window.__legacyMenuAudioCreates = 0;
+      for (const name of ["AudioContext", "webkitAudioContext"]) {
+        const Audio = window[name];
+        if (typeof Audio !== "function") continue;
+        window[name] = new Proxy(Audio, { construct(target, args) {
+          window.__legacyMenuAudioCreates++;
+          return Reflect.construct(target, args);
+        } });
+      }
+    });
+    page.on("request", request => {
+      if (/\/menu-feedback(?:-entry)?\.js$/.test(new URL(request.url()).pathname)) audioRequests.push(request.url());
+    });
     await page.goto(`${origin}/menu.html?view=list&lang=en`);
+    for (const [mode, next] of [["list", "grid"], ["grid", "feed"], ["feed", "list"]]) {
+      await waitForMenuMode(page, mode);
+      assert.equal(await page.locator(".menu-sound-toggle").count(), 0, mode);
+      await page.locator('[data-lang="ru"]').click();
+      assert.equal(await page.locator("html").getAttribute("lang"), "ru");
+      assert.deepEqual(await page.evaluate(() => [localStorage.getItem("robys-menu-sound"), window.__legacyMenuAudioCreates]),
+        ["on", 0], "Old data is still present but no longer activates an AudioContext");
+      await page.locator(`.${mode === "feed" ? "feed" : "menu"}-view-switch a[data-menu-view="${next}"]`).click();
+    }
     await waitForMenuMode(page, "list");
-    const toggle = page.locator(".menu-sound-toggle");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-    assert.equal(await page.evaluate(() => localStorage.getItem("robys-menu-sound")), null);
-    assert.equal(audioRequests.length, 0, "Optional audio is absent from initial menu requests");
-    await page.locator('[data-lang="ru"]').click();
-    assert.equal(audioRequests.length, 0, "Ordinary actions keep audio unloaded while sound is off");
-    await toggle.click();
-    await page.waitForFunction(() => localStorage.getItem("robys-menu-sound") === "on"
-      && document.querySelector(".menu-sound-toggle").dataset.soundReady === "true");
-    assert.equal(audioRequests.length, 1, "The actual toggle activation downloads audio lazily");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "true");
-    assert.equal(await toggle.getAttribute("aria-label"), "Выключить звук меню");
-    assert.equal(await toggle.getAttribute("title"), "Выключить звук меню");
-    await page.locator('[data-lang="en"]').click();
-    await page.waitForFunction(() => document.querySelector(".menu-sound-toggle").getAttribute("aria-label") === "Turn menu sound off");
-    assert.equal(await toggle.getAttribute("title"), "Turn menu sound off");
-    await page.locator('.menu-view-switch [data-menu-view="feed"]').click();
-    await waitForMenuMode(page, "feed");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "true", "Switching presentation preserves the opt in");
-    assert.equal(await page.evaluate(() => localStorage.getItem("robys-menu-sound")), "on");
-    await toggle.click();
-    await page.waitForFunction(() => localStorage.getItem("robys-menu-sound") === "off"
-      && document.querySelector(".menu-sound-toggle").dataset.soundReady === "true");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-    assert.equal(await toggle.getAttribute("aria-label"), "Turn menu sound on");
-    const requestsBeforeReload = audioRequests.length;
-    await page.reload(); await waitForMenuMode(page, "feed");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-    assert.equal(await page.evaluate(() => localStorage.getItem("robys-menu-sound")), "off");
-    assert.equal(audioRequests.length, requestsBeforeReload, "A saved mute does not download audio on reload");
+    await page.reload(); await waitForMenuMode(page, "list");
+    assert.equal(await page.locator(".menu-sound-toggle").count(), 0);
+    assert.deepEqual(audioRequests, [], "No legacy sound code on real menu interactions or reload");
     assert.deepEqual(errors, []);
-    report.cases.push({ case: "optional-menu-sound", result: "PASS", defaultOff: true, lazyActualToggleRequest: true,
-      localizedLabelAndTitle: true, optInSurvivesViewSwitch: true, muteSurvivesReload: true,
-      audioModuleRequests: audioRequests.length, applicationConsoleErrors: false, audibleOutputVerified: false });
+    report.cases.push({ case: "retired-menu-sound", result: "PASS", views: ["list", "grid", "feed"],
+      legacyOptInIgnored: true, audioModuleRequests: 0, audioContextCreates: 0 });
     await context.close();
   }
   {

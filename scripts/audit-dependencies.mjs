@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
+import { HOME_STYLESHEET_FILE, HOME_STYLE_INPUTS } from "./home-styles-bundle.mjs";
 
 const ROOT = process.cwd();
 const REPORT_DIR = join(ROOT, ".artifacts");
@@ -178,6 +179,7 @@ while (queue.length) {
 // Runtime imports are resolved from the emitted module, not from the source dir.
 // Exact source/output byte parity remains enforced by the generated-runtime gate.
 for (const [runtime, input, importer, importBase = runtime] of [
+  ...HOME_STYLE_INPUTS.map(input => [HOME_STYLESHEET_FILE, input]),
   ...["styles-v2.css", "menu-premium.css", "menu-family.css", "menu-product-reveal.css", "pairing-posters.css", "menu-stability.css", "menu-combos.css", "combo-entry.css", "choice-help.css", "menu-security-v2.css", "brand-photo-logo.css", "order-checkout.css", "menu-feedback.css"]
     .map(input => ["menu-runtime.css", input]),
   ["conversion.js", "src/conversion.js"],
@@ -190,9 +192,6 @@ for (const [runtime, input, importer, importBase = runtime] of [
   ["menu-feed.js", "src/menu-feed-order.js", "src/menu-feed.js"],
   ["menu-feed.js", "src/menu-feed-collections.js", "src/menu-feed.js"],
   ["menu-feed.js", "src/menu-feed-viewer-entry.js", "src/menu-feed.js"],
-  ["menu-feed.js", "src/menu-feedback-entry.js", "src/menu-feed.js"],
-  ["menu-app.js", "src/menu-feedback-entry.js", "src/menu-app.js"],
-  ["menu-feedback.js", "src/menu-feedback.js"],
   ["menu-feed-viewer.js", "src/menu-feed-viewer.js"],
   ["menu-feed.js", "src/choice-help-entry.js", "src/menu-feed-collections.js", "src/menu-feed-collections.js"],
   ["menu-app.js", "menu-search-clear.js", "src/menu-app.js"],

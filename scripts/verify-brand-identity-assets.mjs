@@ -1,3 +1,4 @@
+import { HOME_STYLE_INPUTS, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import { MENU_STYLE_INPUTS, readMenuStylesBundleInputs, verifyMenuStylesBundle } from "./menu-styles-bundle.mjs";
 
@@ -121,6 +122,9 @@ for (const [path, preload] of preloads) {
       menuLayers[securityLayer + 2] === "order-checkout.css",
     "menu must preserve the approved brand layer after security and before checkout");
     verifyMenuStylesBundle(readMenuStylesBundleInputs());
+  } else if (path === "index.html") {
+    assert(HOME_STYLE_INPUTS.includes("brand-photo-logo.css"), "Home must include the approved brand stylesheet");
+    verifyHomeStylesBundle();
   } else {
     assert(html.includes(`brand-photo-logo.css?v=${REVISION}`), `${path} must link v4 stylesheet`);
   }

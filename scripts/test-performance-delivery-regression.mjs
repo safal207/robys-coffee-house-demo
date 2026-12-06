@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { menuCategories } from "../menu-catalog.js";
+import { feedProducts } from "../src/menu-feed-model.js";
 import { transformSync } from "esbuild";
+import { HOME_STYLE_INPUTS, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
 
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 
@@ -17,6 +21,37 @@ test("the first feed photo uses a single, entry-specific hint without speculativ
   assert.ok(source.includes('hint.imageSrcset = `${compact} 512w, ${initialLead.image} 1024w`'));
   assert.ok(source.includes('hint.href = initialLead.image; document.head.append(hint)'));
   assert.ok(shipped.includes('imageSrcset'), "The shipped feed must retain the responsive runtime hint");
+});
+
+test("the parser-side feed hint overlaps the correct default photo only, with one CSP-safe preload", () => {
+  const name = "menu-feed-lead-photo.js", shipped = read(name), html = read("menu-feed.html");
+  const source = feedProducts(menuCategories)[0].image;
+  const revision = createHash("sha256").update(shipped).digest("hex").slice(0, 12);
+  const marker = `<script async src="${name}?v=${revision}" data-lead-photo="${source}"></script>`;
+  assert.ok(html.indexOf(marker) > 0 && html.indexOf(marker) < html.indexOf('href="menu-feed.js?v='));
+  assert.ok(read("sw-core-v64.js").includes(`"./${name}?v=${revision}"`));
+  assert.ok(read("src/menu-feed.js").includes('!document.querySelector("link[data-menu-feed-lead]")'));
+  const load = (path, { saveData = false, existing = false } = {}) => {
+    const links = [];
+    runInNewContext(shipped, {
+      URLSearchParams, location: new URL(path, "https://example.test"),
+      navigator: { onLine: true, connection: { saveData } },
+      document: { currentScript: { dataset: { leadPhoto: source } },
+        createElement: () => ({ imageSrcset: "", dataset: {} }),
+        querySelector: () => existing, head: { append: link => links.push(link) } }
+    });
+    return links;
+  };
+  const hints = load("/menu-feed.html?view=feed&lang=tr");
+  assert.equal(hints.length, 1);
+  assert.equal(hints[0].href, source);
+  assert.equal(hints[0].imageSizes, "(max-width: 460px) 100vw, 460px");
+  assert.equal(hints[0].dataset.menuFeedLead, "");
+  for (const context of ["?q=espresso", "?item=hot-coffee%3Aespresso", "?product=bad", "#desserts"]) {
+    assert.equal(load("/menu-feed.html" + context).length, 0, context);
+  }
+  assert.equal(load("/menu-feed.html", { saveData: true }).length, 0);
+  assert.equal(load("/menu-feed.html", { existing: true }).length, 0);
 });
 
 test("hero remains eager while interaction-only QA enhancements load from a versioned module", () => {
@@ -100,12 +135,14 @@ test("menu batches all catalog rows before an atomic ready-state DOM commit", ()
   assert.ok(render.indexOf("menuRoot.replaceChildren(fragment)") < render.indexOf('menuRoot.dataset.ready = "true"'));
 });
 
-test("home first-paint styles stay enabled until a measured safe alternative exists", () => {
+test("home first-paint styles load in the byte-identical blocking bundle", () => {
   const home = read("index.html"), source = read("src/qa.js");
-  for (const name of ["gallery-clean.css", "map-live.css", "menu-preview.css", "featured-strip.css", "social-offer.css", "community-reel-v2.css"]) {
-    const tag = home.match(new RegExp('<link rel="stylesheet" href="' + name.replaceAll(".", "\\.") + '\\?v=[^"]+"[^>]*>'))?.[0];
-    assert.ok(tag, name);
-    assert.doesNotMatch(tag, /media="print"|data-deferred-style=/, name);
+  const { href } = verifyHomeStylesBundle();
+  const tag = home.split("\n").find(line => line.includes(`<link rel="stylesheet" href="${href}"`));
+  assert.ok(tag, "the current home bundle must remain a blocking stylesheet");
+  assert.doesNotMatch(tag, /media=|data-deferred-style=/);
+  for (const name of ["gallery-clean.css", "map-live.css", "menu-preview.css", "featured-strip.css", "social-offer.css", "community-reel.css"]) {
+    assert.ok(HOME_STYLE_INPUTS.includes(name), `${name} must remain part of the blocking bundle`);
   }
   assert.doesNotMatch(source, /activateDeferredHomeStyles/);
 });

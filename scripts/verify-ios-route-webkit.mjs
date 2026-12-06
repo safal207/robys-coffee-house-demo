@@ -1,3 +1,4 @@
+import { HOME_STYLESHEET_FILE, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { webkit, devices } from "playwright";
@@ -86,7 +87,7 @@ async function verifyPage(pathname) {
   // These authored, blocking styles must be loaded by DOMContentLoaded.
   // Use direct DOM inspection: waitForFunction internally compiles a string,
   // which conflicts with the page's enforced Trusted Types policy.
-  const stylesheets = pathname === "index.html" ? ["styles-v2.css", "map-live.css"] : [MENU_STYLESHEET_FILE];
+  const stylesheets = pathname === "index.html" ? ["styles-v2.css", HOME_STYLESHEET_FILE] : [MENU_STYLESHEET_FILE];
   for (const stylesheet of stylesheets) {
     const loaded = await page.locator(`link[rel="stylesheet"][href^="${stylesheet}"]`)
       .evaluate(link => Boolean(link.sheet && link.sheet.cssRules.length));
@@ -108,6 +109,10 @@ async function verifyPage(pathname) {
   }
 
   if (pathname === "index.html") {
+    const home = verifyHomeStylesBundle();
+    const delivered = await page.request.get(new URL(home.href, localUrl).href);
+    assert.equal(delivered.status(), 200, "home stylesheet response must succeed");
+    assert.deepEqual(await delivered.body(), home.bytes, "WebKit must receive the unchanged home cascade");
     await page.locator(".hero-actions [data-smart-choice-entry]").waitFor({ state: "attached" });
     const heroPrimary = page.locator(".hero-actions .button-primary");
     assert.equal(await heroPrimary.count(), 1, "enhanced hero must have exactly one primary CTA");
