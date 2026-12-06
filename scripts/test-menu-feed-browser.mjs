@@ -66,6 +66,21 @@ async function waitForMenuMode(page, mode) {
   assert.equal(new URL(page.url()).pathname, mode === "feed" ? "/menu-feed.html" : mode === "grid" ? "/menu-grid.html" : "/menu.html");
   await page.locator(mode === "feed" ? '#feed[data-ready="true"]' : '#menu-root[data-ready="true"]').waitFor();
 }
+async function decodeLazyProductPhoto(page, photo, source) {
+  // Scrolling can finish before IntersectionObserver assigns src/srcset.
+  // Wait for this product's loaded full-size or compact photo, not an empty
+  // image, fallback icon, or merely a visible wrapper.
+  await photo.scrollIntoViewIfNeeded();
+  const image = await photo.elementHandle();
+  const compact = source.replace("/products/", "/products/quick-v1/").replace(/\.webp$/, "-512.webp");
+  const expectedSources = [source, compact].map(path => new URL(path, page.url()).href);
+  try {
+    await page.waitForFunction(({image, expectedSources}) =>
+      image.isConnected && image.complete && image.naturalWidth > 0 && expectedSources.includes(image.currentSrc),
+    { image, expectedSources }, { timeout: 10000 });
+    await image.evaluate(node => node.decode());
+  } finally { await image.dispose(); }
+}
 const storedOrder = page => page.evaluate(async ids => {
   const storage = await import("/order-storage.js");
   return storage.readLatestStoredOrderDraft(new Set(ids));
@@ -278,8 +293,7 @@ try {
         await waitForMenuMode(page, mode);
         const card = page.locator(`${mode === "feed" ? ".feed-card" : ".full-menu-item"}[data-product-id="${id}"]`);
         const photo = card.locator(mode === "feed" ? ".feed-photo>img" : ".full-menu-item-media img");
-        await photo.scrollIntoViewIfNeeded();
-        await photo.evaluate(image => image.decode());
+        await decodeLazyProductPhoto(page, photo, tart.image);
         assert.ok((await card.textContent()).includes(tart.item.name[language]));
         assert.equal(await page.locator(".dessert-story-feed,.dessert-story-open,#dessert-story-modal").count(), 0);
         await captureScreenshot(page, { path: output + "/regular-tart-" + mode + "-" + width + "-" + language + ".png" });
@@ -1920,8 +1934,9 @@ try {
     assert.equal(await page.locator("#menu-product-dialog[open]").count(), 0, "Reload must not reopen a superseded product");
     assert.equal(await page.evaluate(() => window.__qaOldDocument), undefined, "Native reload replaces the document");
     const recoveredTart = page.locator('.full-menu-item[data-product-id="desserts:almond-tart"]');
-    await recoveredTart.scrollIntoViewIfNeeded();
-    await recoveredTart.locator(".full-menu-item-media img").evaluate(image => image.decode());
+    const tart = catalog.find(product => product.id === "desserts:almond-tart");
+    assert.ok(tart);
+    await decodeLazyProductPhoto(page, recoveredTart.locator(".full-menu-item-media img"), tart.image);
     assert.equal(await recoveredTart.locator(".dessert-story-open").count(), 0);
     await recoveredTart.locator(".full-menu-item-media").click();
     await page.locator("#menu-product-dialog[open]").waitFor();
