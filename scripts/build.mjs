@@ -651,7 +651,7 @@ const seasonalCacheRevision = createHash("sha256").update(`${seasonalThemeRevisi
 serviceWorker = serviceWorker.replace(/-halloween-[a-f0-9]{12}/, "");
 serviceWorker = serviceWorker.replace("-shared-order-", `-halloween-${seasonalCacheRevision}-shared-order-`);
 const homeNavigationRevision = createHash("sha256")
-  .update(`${appRevision}:${mobileStylesRevision}:${menuPreviewRevision}`).digest("hex").slice(0, 12);
+  .update(`${appRevision}:${homeStylesRevision}:${mobileStylesRevision}:${menuPreviewRevision}`).digest("hex").slice(0, 12);
 serviceWorker = serviceWorker.replace(/-home-navigation-[a-f0-9]{12}/, "");
 serviceWorker = serviceWorker.replace("-shared-order-", `-home-navigation-${homeNavigationRevision}-shared-order-`);
 // Include both pairing assets in the cache namespace, not only the precache URLs.

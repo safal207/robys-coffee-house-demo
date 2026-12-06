@@ -3,8 +3,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { HOME_STYLESHEET_FILE, compileHomeStylesBundle } from "./home-styles-bundle.mjs";
 
-const files = ["app.js", "mobile.css", "menu-preview.css"];
+const deliveredFiles = ["app.js", HOME_STYLESHEET_FILE];
+const legacyFiles = ["mobile.css", "menu-preview.css"];
+const files = [...deliveredFiles, ...legacyFiles];
 const scope = "https://example.test/robys-coffee-house-demo/";
 const digest = bytes => createHash("sha256").update(bytes).digest("hex").slice(0, 12);
 const readInputs = () => ({ html: readFileSync("index.html", "utf8"), worker: readFileSync("sw-core-v64.js", "utf8"),
@@ -103,18 +106,22 @@ function verifyDelivery({ html, worker, assets }) {
       return url && (file.endsWith(".js") ? name === "script" : name === "link" && stylesheet)
         && new URL(url, scope).pathname.endsWith(`/${file}`);
     });
-    assert.equal(candidates.length, 1, `${file}: exactly one active HTML delivery reference required`);
-    const { attributes } = candidates[0];
-    assert.equal(attributes[file.endsWith(".js") ? "src" : "href"], expected, `${file}: HTML must use actual content revision`);
-    if (file.endsWith(".css")) {
-      assert.ok(!Object.hasOwn(attributes, "disabled") && !(attributes.rel ?? "").split(/\s+/).includes("alternate"), `${file}: stylesheet must apply`);
-      assert.ok(!attributes.media || attributes.media === "all", `${file}: stylesheet must apply at every viewport`);
+    if (deliveredFiles.includes(file)) {
+      assert.equal(candidates.length, 1, `${file}: exactly one active HTML delivery reference required`);
+      const { attributes } = candidates[0];
+      assert.equal(attributes[file.endsWith(".js") ? "src" : "href"], expected, `${file}: HTML must use actual content revision`);
+      if (file.endsWith(".css")) {
+        assert.ok(!Object.hasOwn(attributes, "disabled") && !(attributes.rel ?? "").toLowerCase().split(/\s+/).includes("alternate"), `${file}: stylesheet must apply`);
+        assert.ok(!attributes.media || attributes.media === "all", `${file}: stylesheet must apply at every viewport`);
+      }
+    } else {
+      assert.equal(candidates.length, 0, `${file}: legacy sheet must not be delivered alongside the home bundle`);
     }
     const cached = Array.from(homeCacheEvidence.assets).filter(url => new URL(url, scope).pathname.endsWith(`/${file}`));
     assert.deepEqual(cached, [`./${expected}`], `${file}: actual worker precache must use exact content revision`);
   }
   const revision = digest(files.map(file => digest(assets[file])).join(":"));
-  assert.ok(homeCacheEvidence.version.includes(`-home-navigation-${revision}-`), "Home cache namespace must bind all three actual asset digests");
+  assert.ok(homeCacheEvidence.version.includes(`-home-navigation-${revision}-`), "Home cache namespace must bind the delivered bundle and the legacy migration assets");
   return { revision, tags };
 }
 
@@ -122,17 +129,32 @@ test("shipped home HTML, worker precache and namespace bind all navigation bytes
   verifyDelivery(readInputs());
 });
 
+test("home CSS bundle preserves the authored bytes and original cascade", () => {
+  const { assets } = readInputs();
+  assert.deepEqual(assets[HOME_STYLESHEET_FILE], compileHomeStylesBundle());
+  for (const file of legacyFiles) {
+    const href = `${file}?v=${digest(assets[file])}`;
+    const original = readInputs();
+    const duplicate = original.html.replace("</head>", `<link rel="stylesheet" href="${href}" /></head>`);
+    assert.throws(() => verifyDelivery({ ...original, html: duplicate }), /legacy sheet must not be delivered/);
+  }
+});
+
 test("delivery verifier rejects stale bytes, HTML, precache and namespace independently", () => {
   const original = readInputs();
   for (const file of files) {
     const expected = `${file}?v=${digest(original.assets[file])}`;
     const stale = `${file}?v=000000000000`;
-    assert.throws(() => verifyDelivery({ ...original, assets: { ...original.assets, [file]: Buffer.concat([original.assets[file], Buffer.from("\n")]) } }), /actual content revision/, `${file}: changed bytes`);
-    assert.throws(() => verifyDelivery({ ...original, html: original.html.replace(expected, stale) }), /actual content revision/, `${file}: stale HTML`);
+    const active = deliveredFiles.includes(file);
+    const changed = Buffer.concat([original.assets[file], Buffer.from("\n")]);
+    assert.throws(() => verifyDelivery({ ...original, assets: { ...original.assets, [file]: changed } }),
+      active ? /actual content revision/ : /actual worker precache/, `${file}: changed bytes`);
+    if (active) assert.throws(() => verifyDelivery({ ...original, html: original.html.replace(expected, stale) }), /actual content revision/, `${file}: stale HTML`);
     assert.throws(() => verifyDelivery({ ...original, worker: original.worker.replace(`"./${expected}"`, `"./${stale}"`) }), /actual worker precache/, `${file}: stale precache`);
-    const updatedAssets = { ...original.assets, [file]: Buffer.concat([original.assets[file], Buffer.from("\n")]) };
-    const updatedUrl = `${file}?v=${digest(updatedAssets[file])}`;
-    assert.throws(() => verifyDelivery({ assets: updatedAssets, html: original.html.replace(expected, updatedUrl), worker: original.worker.replace(`"./${expected}"`, `"./${updatedUrl}"`) }), /namespace must bind/, `${file}: matching new URLs with stale namespace`);
+    const updatedAssets = { ...original.assets, [file]: changed };
+    const updatedUrl = `${file}?v=${digest(changed)}`;
+    const html = active ? original.html.replace(expected, updatedUrl) : original.html;
+    assert.throws(() => verifyDelivery({ assets: updatedAssets, html, worker: original.worker.replace(`"./${expected}"`, `"./${updatedUrl}"`) }), /namespace must bind/, `${file}: matching new URLs with stale namespace`);
   }
   const { revision } = verifyDelivery(original);
   assert.throws(() => verifyDelivery({ ...original, worker: original.worker.replace(`-home-navigation-${revision}-`, "-home-navigation-000000000000-") }), /namespace must bind/);
@@ -140,7 +162,7 @@ test("delivery verifier rejects stale bytes, HTML, precache and namespace indepe
 
 test("comments, templates and raw text cannot manufacture an active HTML delivery reference", () => {
   const original = readInputs();
-  for (const file of files) {
+  for (const file of deliveredFiles) {
     const tag = deliveredTags(original.html).find(({ attributes }) => (attributes.src ?? attributes.href ?? "").startsWith(`${file}?`));
     assert.ok(tag, `${file}: positive fixture must contain the active reference`);
     const end = tag.elementEnd ?? tag.end;
