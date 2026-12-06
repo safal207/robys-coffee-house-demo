@@ -65,7 +65,7 @@ const displayOnlyCopy = {
     draftChangedNote: "На экране прежний заказ. Покажи актуальную корзину.", regenerate: "Показать актуальный заказ",
     draftEmpty: "Корзина пуста. Добавь позицию из меню.", ready: "Покажи актуальный заказ.",
     invalid: "Не удалось открыть заказ. Проверь выбор в меню.", large: "Заказ слишком большой. Покажи кассиру корзину.",
-    legacyConflict: "Найдены две версии корзины. Выбери одну, чтобы продолжить." }
+    legacyConflict: "Найдены два варианта корзины. Выбери один, чтобы продолжить." }
 };
 
 const locale = { tr: "tr-TR", en: "en-GB", ru: "ru-RU" };
@@ -226,7 +226,7 @@ function siteRootUrl() {
 export async function openOrderCheckout({ draft, language = "tr", returnFocus = document.activeElement,
   shouldOpen = () => true, qrEnabled = false } = {}) {
   const lang = Object.hasOwn(checkoutCopy, language) ? language : "tr";
-  let copy = { ...checkoutCopy[lang], ...(!qrEnabled ? displayOnlyCopy[lang] : {}) };
+  const copy = { ...checkoutCopy[lang], ...(!qrEnabled ? displayOnlyCopy[lang] : {}) };
   activeDismiss?.();
   const counterConfig = await readCounterConfiguration(siteRootUrl());
   // The guest may resume choosing while configuration is loading. A stale
@@ -254,6 +254,7 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
   const dialog = element("dialog", "order-checkout-dialog");
   dialog.setAttribute("aria-labelledby", "order-checkout-title");
   dialog.setAttribute("aria-modal", "true");
+  dialog.lang = lang;
   const shell = element("div", "order-checkout-shell");
   const close = element("button", "order-checkout-close", "×");
   close.type = "button";
@@ -272,6 +273,7 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
   edit.type = "button";
   actions.append(edit);
   const update = element("section", "order-ticket-update");
+  update.lang = lang;
   update.hidden = true;
   const updateStatus = element("div", "order-ticket-update-status");
   updateStatus.setAttribute("role", "status");
@@ -317,10 +319,9 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
       nextContent.querySelector(".order-counter-summary").append(close);
       body.prepend(update);
       body.append(actions);
-      copy = { ...checkoutCopy.tr, ...displayOnlyCopy.tr };
-      close.setAttribute("aria-label", copy.close);
-      edit.textContent = copy.change;
-      regenerate.textContent = copy.regenerate;
+      const counterCopy = { ...checkoutCopy.tr, ...displayOnlyCopy.tr };
+      close.setAttribute("aria-label", counterCopy.close);
+      edit.textContent = counterCopy.change;
       dialog.classList.add("order-checkout-counter");
     }
     content.replaceChildren(...nextContent.childNodes);

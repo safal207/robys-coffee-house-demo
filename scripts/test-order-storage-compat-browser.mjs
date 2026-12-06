@@ -295,11 +295,14 @@ try {
     await page.locator(`[data-order-storage-choice="${choice}"]`).click();
     const regenerate = page.locator(".order-ticket-update .order-ticket-button-primary");
     await regenerate.waitFor({ state: "visible" });
+    assert.equal(await regenerate.textContent(), "Показать актуальный заказ");
     const deadline = Date.now() + 8000;
     while (!await regenerate.isEnabled() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
     assert.equal(await regenerate.isEnabled(), true); await regenerate.click();
     await page.locator(".order-ticket-number").waitFor({ state: "visible" });
     assert.equal(await page.locator(".order-ticket-qr").count(), 0);
+    assert.equal(await page.locator(".order-ticket-content").getAttribute("lang"), "tr");
+    assert.equal(await page.locator(".order-ticket-update").getAttribute("lang"), "ru");
     const expected = choice === "keep-current" ? 60 : 100;
     assert.match(await page.locator(".order-ticket-total").textContent(), new RegExp(String(expected)));
     assert.equal(await legacyValue(older), raw, "the explicit choice never rewrites the old tab's v1 bytes");

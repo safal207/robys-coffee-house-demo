@@ -14,7 +14,7 @@ function loadCheckoutModule() {
       const retryUrl = new URL("./order-checkout.js", import.meta.url);
       retryUrl.searchParams.set("retry", String(checkoutModuleRetry));
       loading = import(retryUrl.href);
-    } else loading = import("./order-checkout.js?v=9ed52a38e12f");
+    } else loading = import("./order-checkout.js?v=c3158cb83ffe");
     // A browser remembers a failed module URL. Only a later checkout action
     // starts one fresh same-origin request; a failure never retries itself.
     checkoutModulePromise = loading.catch(error => {
