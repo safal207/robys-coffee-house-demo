@@ -32,7 +32,7 @@ function loadWorker(paths = []) {
       fetched.push({ request, options });
       return new Response("part", { status: 206, headers: { "content-range": "bytes 0-3/100" } });
     },
-    importScripts(file) { assert.equal(file, "./sw-core-v64.js"); }
+    importScripts(file) { assert.equal(file, "./sw-core-v64.js?v=error-pages-20261203-1"); }
   });
   return { handlers, deleted, fetched };
 }
@@ -84,4 +84,46 @@ test("the family clip stays small and is never part of offline installation down
   const webmBytes = readFileSync(webm);
   assert.ok(webmBytes.length <= 350_000, "the compatible fallback also stays within the transfer budget");
   assert.equal(webmBytes.subarray(0, 4).toString("hex"), "1a45dfa3");
+});
+
+
+test("navigation preserves real HTTP responses and uses 503 only after network rejection", async () => {
+  const code = core.slice(core.indexOf("async function navigationResponse"), core.indexOf('self.addEventListener("fetch"'));
+  for (const scope of ["https://example.test/", "https://example.test/robys-coffee-house-demo/"]) {
+    const cached = [];
+    let answer = new Response("online missing", { status: 404 });
+    let offline = false, failCache = false, missingFallback = false;
+    const nav = runInNewContext(code + "\n;navigationResponse", {
+      URL, Response, CACHE_VERSION: "test",
+      MENU_SHARE_PRODUCTS: { espresso: "hot-coffee:espresso" },
+      self: { registration: { scope } },
+      fetch: async () => { if (offline) throw Error("offline"); return answer; },
+      caches: { open: async () => { if (failCache) throw Error("cache unavailable"); return { put: async () => {} }; } },
+      cachedPage: async name => {
+        cached.push(name);
+        if (missingFallback && name === "offline.html") return Response.error();
+        return new Response(name === "offline.html" ? '<a href="/robys-coffee-house-demo/menu.html">Menu</a>' : name);
+      }
+    });
+    for (const status of [404, 500, 503]) {
+      answer = new Response("real HTTP error", { status });
+      assert.equal(await nav(new Request(scope + "menu.html")), answer);
+      assert.equal(cached.length, 0);
+    }
+    answer = new Response("online menu");
+    failCache = true;
+    assert.equal(await nav(new Request(scope + "menu.html")), answer);
+    offline = true;
+    assert.equal(await (await nav(new Request(scope + "menu.html?view=list"))).text(), "menu.html");
+    assert.equal(await (await nav(new Request(scope + "menu-grid.html"))).text(), "menu-grid.html");
+    const fallback = await nav(new Request(scope + "missing/deep/page?lang=ru"));
+    assert.equal(fallback.status, 503);
+    assert.equal(fallback.headers.get("cache-control"), "no-store");
+    assert.ok((await fallback.text()).includes('href="' + new URL(scope).pathname + 'menu.html"'));
+    const share = await nav(new Request(scope + "share/ru/espresso.html"));
+    assert.equal(share.status, 302);
+    assert.equal(new URL(share.headers.get("location")).searchParams.get("lang"), "ru");
+    missingFallback = true;
+    assert.equal((await nav(new Request(scope + "missing"))).status, 503);
+  }
 });

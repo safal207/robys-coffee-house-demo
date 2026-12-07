@@ -91,7 +91,12 @@ assert(landingData.address?.addressCountry === profile.country, "CONTENT-001", "
 const hours = landingData.openingHoursSpecification?.[0];
 assert(hours?.opens === profile.opens && hours?.closes === profile.closes, "CONTENT-001", "Structured opening hours changed");
 assert(landingData.sameAs?.includes(profile.instagramUrl), "CONTENT-001", "Structured Instagram changed");
-assert(landingData.hasMap === profile.mapUrl, "CONTENT-001", "Structured map URL changed");
+// The signed owner profile remains immutable. The candidate public Place ID
+// only enriches routing; it must preserve every canonical query parameter.
+const publicPlaceId = "ChIJpdkfSnH13BQRAEJUSGpYxNg";
+assert(profile.mapUrl.endsWith("&travelmode=driving"), "CONTENT-001", "Canonical owner route contract changed");
+const enrichedMapUrl = profile.mapUrl.replace("&travelmode=driving", `&destination_place_id=${publicPlaceId}&travelmode=driving`);
+assert(landingData.hasMap === enrichedMapUrl, "CONTENT-001", "Structured map URL must preserve signed destination and intended Place ID");
 
 const landingHtml = pages[0].html;
 assert(landingHtml.includes(profile.streetAddress), "CONTENT-001", "Visible street address disappeared");
@@ -99,9 +104,10 @@ assert(landingHtml.includes(`${profile.locality} / ${profile.region}`), "CONTENT
 assert((landingHtml.match(new RegExp(profile.displayHours.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 3, "CONTENT-001", "Opening hours are not visible in all key locations");
 assert(landingHtml.includes(profile.instagramHandle), "CONTENT-001", "Visible Instagram handle disappeared");
 assert((`${pages[0].html}\n${pages[1].html}`.match(new RegExp(profile.instagramUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 3, "CONTENT-001", "Instagram destination count regressed");
-assert((`${pages[0].html}\n${pages[1].html}`.match(new RegExp(profile.mapUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length >= 4, "CONTENT-001", "Map destination count regressed");
+const mapReferences = `${pages[0].html}\n${pages[1].html}`.replaceAll("&amp;", "&");
+assert(mapReferences.split(enrichedMapUrl).length - 1 >= 4, "CONTENT-001", "Map destination count regressed");
 
-for (const file of ["index.html", "menu.html", "404.html", "robots.txt", "sitemap.xml", ".nojekyll"]) {
+for (const file of ["index.html", "menu.html", "404.html", "offline.html", "error-pages.js", "robots.txt", "sitemap.xml", ".nojekyll"]) {
   assert(existsSync(file) && statSync(file).isFile(), "DEPLOY-001", `Missing deploy file ${file}`);
 }
 const buildMarkers = pages.map((page) => meta(page.html, "robys-build"));
@@ -118,7 +124,15 @@ assert(sitemap.includes(`<loc>${profile.siteUrl}</loc>`), "DEPLOY-001", "Landing
 assert(sitemap.includes(`<loc>${profile.menuUrl}</loc>`), "DEPLOY-001", "Menu missing from sitemap");
 const notFound = readFileSync("404.html", "utf8");
 assert(meta(notFound, "robots").split(",").map((token) => token.trim().toLowerCase()).includes("noindex"), "DEPLOY-001", "404 page must remain noindex");
-assert(notFound.includes('href="index.html"') || notFound.includes(`href="${profile.siteUrl}"`), "DEPLOY-001", "404 recovery URL changed");
+const projectPath = new URL(profile.siteUrl).pathname;
+for (const [file, html] of [["404.html", notFound], ["offline.html", readFileSync("offline.html", "utf8")]]) {
+  assert(meta(html, "robots").split(",").map(token => token.trim().toLowerCase()).includes("noindex"), "DEPLOY-001", file + " must be noindex");
+  assert(html.includes(`href="${projectPath}menu.html"`) && html.includes(`href="${projectPath}"`), "DEPLOY-001", file + " recovery links must target this project");
+  assert(html.includes(`src="${projectPath}error-pages.js"`), "DEPLOY-001", file + " local error script missing");
+  for (const lang of ["tr", "en", "ru"]) assert(html.includes(`data-error-lang="${lang}"`), "DEPLOY-001", file + " missing " + lang);
+}
+assert(notFound.includes("404 · NOT FOUND"), "DEPLOY-001", "404 must not be presented as offline");
+assert(readFileSync("offline.html", "utf8").includes("OFFLINE · ROBY'S"), "DEPLOY-001", "Offline page must remain distinct");
 
 for (const [id, minimum] of [["SEO-001", 8], ["CONTENT-001", 7], ["DEPLOY-001", 7]]) dashboardGate(id, minimum);
 

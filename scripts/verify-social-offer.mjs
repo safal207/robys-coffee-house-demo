@@ -1,3 +1,4 @@
+import { HOME_STYLE_INPUTS, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
 import { readFileSync } from "node:fs";
 import { menuCategories } from "../menu-catalog.js";
 
@@ -13,7 +14,7 @@ function assert(condition, message) {
 const roots = html.match(/<aside\b[^>]*\bid=["']daily-offer["'][^>]*>/gi) ?? [];
 assert(roots.length === 1, `Expected exactly one #daily-offer root, found ${roots.length}`);
 assert(roots[0].includes("hidden"), "The offer root must stay hidden until the typed runtime renders it");
-assert(html.includes('href="social-offer.css?v='), "index.html must load the social-offer stylesheet");
+assert(HOME_STYLE_INPUTS.includes("social-offer.css") && html.includes('href="' + verifyHomeStylesBundle().href + '"'), "index.html must load the social-offer stylesheet");
 assert(html.includes('src="social-offer.js?v='), "index.html must load the generated social-offer runtime");
 assert(html.indexOf('id="daily-offer"') > html.indexOf('id="visit"'), "The offer must follow the visit/map section");
 assert(html.indexOf('id="daily-offer"') < html.indexOf('class="site-footer"'), "The offer must remain above the footer");

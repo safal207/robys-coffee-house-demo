@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <!-- menu startup modules -->
-  <link rel="modulepreload" href="menu-catalog.js?v=3132b4dc1273" />
-  <link rel="modulepreload" href="menu-app.js?v=c4f58d338679" />
-  <link rel="preload" href="menu-feed.css?v=05335301d165" as="style" fetchpriority="low" />
-  <script type="module" src="menu-app.js?v=c4f58d338679"></script>
-  <!-- /menu startup modules -->
   <meta name="robys-build" content="20260904-1" />
   <meta name="description" content="Roby's Coffee House Gazipaşa menüsü: espresso, latte, soğuk içecekler, çaylar, cheesecake, kruvasan ve sandviçler. Türkçe, English ve Русский." />
   <meta name="robots" content="index,follow,max-image-preview:large" />
   <meta name="theme-color" content="#241c1b" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; frame-src https://maps.google.com; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types robys-pwa" />
+  <link rel="stylesheet" href="menu-runtime.css?v=da72e1da1d65" />
+  <!-- menu startup modules -->
+  <link rel="modulepreload" href="menu-catalog.js?v=3132b4dc1273" />
+  <link rel="modulepreload" href="menu-app.js?v=54472c07b0d8" />
+  <link rel="preload" href="menu-feed.css?v=9b89d1d36211" as="style" fetchpriority="low" />
+  <script type="module" src="menu-app.js?v=54472c07b0d8"></script>
+  <!-- /menu startup modules -->
   <link rel="canonical" href="https://safal207.github.io/robys-coffee-house-demo/menu.html" />
   <meta property="og:title" content="Roby's Coffee House Menü | Gazipaşa Kahve & Tatlı" />
   <meta property="og:description" content="Kahveler, soğuk içecekler, çaylar, cheesecake, kruvasan ve sandviçler. Roby's Gazipaşa menüsünü Türkçe, English veya Русский inceleyin." />
@@ -44,10 +45,9 @@
     }
   }
   </script>
-  <script src="bootstrap-v2.js?v=b4984fb63ba2"></script>
+  <script src="bootstrap-v2.js?v=7521441eb571"></script>
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="preload" href="src/brand/robys-primary-master-v1.svg?v=20260917-approved-v4-restore" as="image" type="image/svg+xml" fetchpriority="high" />
-  <link rel="stylesheet" href="menu-runtime.css?v=4ba3cebf5c09" />
 
 
 
@@ -77,7 +77,6 @@
         <a href="menu-feed.html?view=feed" data-menu-view="feed" data-menu-feed data-localized data-tr="Akış" data-en="Feed" data-ru="Лента">Akış</a>
         <a href="menu-grid.html?view=grid" data-menu-view="grid"><span lang="tr">Fotoğraf</span><span lang="en">Photos</span><span lang="ru">Фото</span></a>
         <a href="menu.html?view=list" data-menu-view="list" aria-current="page"><span lang="tr">Liste</span><span lang="en">List</span><span lang="ru">Список</span></a>
-        <button type="button" class="menu-sound-toggle" aria-label="Ses / Sound / Звук" title="Ses / Sound / Звук" aria-pressed="false">♪</button>
       </nav>
     </div></div>
 </header>
@@ -96,18 +95,18 @@
       </span>
     </a>
     <div class="menu-page-hero-copy">
-      <p class="robys-seasonal-mark"><span class="robys-seasonal-icon" aria-hidden="true"></span><span lang="tr">Cadılar Bayramı havası</span><span lang="en">A little Halloween magic</span><span lang="ru">Немного магии Хэллоуина</span></p>
       <p class="eyebrow">ROBY'S COFFEE HOUSE · GAZİPAŞA</p>
       <h1 data-menu-copy="pageTitle">Tam Menü</h1>
       <p data-menu-copy="pageLead">Kahveler, soğuk içecekler, çaylar, tatlılar ve atıştırmalıklar.</p>
 
       <nav class="combo-entry-links" aria-label="Setler / Combos / Комбо">
         <a class="menu-family-link" id="menu-combos-trigger" href="#menu-combos-fallback" aria-controls="menu-combos" aria-expanded="false">Setler · 12</a>
+        <a class="menu-family-link" id="menu-combos-friends-trigger" href="#menu-combos-friends" aria-controls="menu-combos">Arkadaşlarla</a>
         <a class="menu-family-link" id="menu-combos-takeaway-trigger" href="#menu-combos-fallback" aria-controls="menu-combos">Al götür · 4</a>
         <a class="menu-family-link" id="menu-family-trigger" href="#menu-family-fallback" aria-controls="menu-family" aria-expanded="false">Çocuklarla · 3 fikir</a>
       </nav>
       <div data-choice-help><button type="button" class="choice-help-entry"><span lang="tr">Bir fikir ister misiniz?</span><span lang="en">Need an idea?</span><span lang="ru">Помочь с выбором?</span></button></div>
-      <noscript><p id="menu-combos-fallback">Set fikirleri / Combo ideas / Идеи комбо: Çay + simit / Tea + simit / Чай + симит · Kahve + cookie / Coffee + cookie / Кофе + печенье. İçerik ve fiyatları kasada sorun / Ask at the counter about contents and prices / Состав и цены уточните на кассе.</p></noscript>
+      <noscript><p id="menu-combos-fallback">Set fikirleri / Combo ideas / Идеи комбо: Çay + simit / Tea + simit / Чай + симит · Kahve + cookie / Coffee + cookie / Кофе + печенье. İçerik ve fiyatları kasada sorun / Ask at the counter about contents and prices / Состав и цены уточните на кассе.</p><p id="menu-combos-friends">Arkadaşlarla: iki latte ve bir dilim cheesecake / With friends: two lattes and a slice of cheesecake / С друзьями: два латте и кусок чизкейка.</p></noscript>
       <noscript><p class="menu-family-fallback" id="menu-family-fallback">Menüden ürün fotoğrafları:
         <a href="src/products/menu-v1/brew-hot--milk.webp">Süt / Milk / Молоко</a> ·
         <a href="src/products/menu-v1/desserts--cookie.webp">Cookie / Печенье</a> ·
@@ -174,7 +173,9 @@
           <div class="menu-share-actions">
             <button class="button button-primary" id="menu-share-button" type="button" data-menu-action-copy="shareButton" data-share-text-tr="Roby's Coffee House Gazipaşa menüsüne göz at." data-share-text-en="Take a look at the Roby's Coffee House Gazipaşa menu." data-share-text-ru="Посмотрите меню Roby's Coffee House в Газипаше.">Menüyü paylaş</button>
             <a class="button menu-secondary-button" href="https://www.instagram.com/robyscoffeehouse/" target="_blank" rel="noopener noreferrer" data-menu-action-copy="instagramLink">Instagram</a>
-            <a class="menu-inline-link" href="https://www.google.com/maps/dir/?api=1&amp;destination=Roby%27s+Coffee+House+Gazipasa&amp;travelmode=driving" target="_blank" rel="noopener noreferrer" data-menu-action-copy="mapsLink">Google Maps ↗</a>
+            <a class="menu-inline-link" href="https://www.google.com/maps/dir/?api=1&amp;destination=Roby%27s+Coffee+House+Gazipasa&amp;destination_place_id=ChIJpdkfSnH13BQRAEJUSGpYxNg&amp;travelmode=driving" target="_blank" rel="noopener noreferrer" data-menu-action-copy="mapsLink">Google Maps ↗</a>
+            <a class="menu-inline-link" href="https://search.google.com/local/reviews?placeid=ChIJpdkfSnH13BQRAEJUSGpYxNg" target="_blank" rel="noopener noreferrer" data-localized data-tr="Google Yorumlarını Gör" data-en="Read Google reviews" data-ru="Читать отзывы Google">Google Yorumlarını Gör</a>
+            <a class="menu-inline-link" href="https://search.google.com/local/writereview?placeid=ChIJpdkfSnH13BQRAEJUSGpYxNg" target="_blank" rel="noopener noreferrer" data-localized data-tr="Google'da Yorum Yap" data-en="Write a Google review" data-ru="Оставить отзыв в Google">Google'da Yorum Yap</a>
           </div>
           <p class="menu-share-status" id="menu-share-status" role="status" aria-live="polite"></p>
         </div>
@@ -189,7 +190,7 @@
         </div>
         <div class="menu-page-cta-actions">
           <a class="button button-primary" href="https://www.instagram.com/robyscoffeehouse/" target="_blank" rel="noopener noreferrer" data-instagram-booking data-menu-action-copy="bookingButton">Instagram'dan yaz · Masa ayırt</a>
-          <a class="button menu-dark-secondary-button" href="https://www.google.com/maps/dir/?api=1&amp;destination=Roby%27s+Coffee+House+Gazipasa&amp;travelmode=driving" target="_blank" rel="noopener noreferrer" data-menu-copy="route">Yol tarifi al</a>
+          <a class="button menu-dark-secondary-button" href="https://www.google.com/maps/dir/?api=1&amp;destination=Roby%27s+Coffee+House+Gazipasa&amp;destination_place_id=ChIJpdkfSnH13BQRAEJUSGpYxNg&amp;travelmode=driving" target="_blank" rel="noopener noreferrer" data-menu-copy="route">Yol tarifi al</a>
           <p class="menu-booking-note" data-menu-action-copy="bookingNote">Rezervasyon, kafenin Instagram üzerinden onayıyla kesinleşir.</p>
         </div>
       </div>
@@ -258,12 +259,13 @@
         </div>
         <p class="menu-cart-checkout-error" id="menu-cart-checkout-error" role="alert" tabindex="-1" hidden></p>
         <button class="button menu-cart-continue" type="button" data-menu-dialog-close="cart">Başka bir şey seç</button>
-        <p class="menu-order-draft-note" id="menu-cart-draft-note">Sonraki adımda kasa için QR kodunu al. Ödeme kasada yapılır.</p>
+        <p class="menu-order-draft-note" id="menu-cart-draft-note">Siparişini kasiyere göster. Ödeme kasada yapılır.</p>
       </footer>
     </div>
   </dialog>
 
+  <script type="module" src="taste-cart-entry.js?v=1"></script>
   <script type="module" src="menu-product-reveal.js?v=380bf5e9897b"></script>
-  <script type="module" src="pairing-posters.js?v=4fc1610c3f10"></script>
+  <script type="module" src="pairing-posters.js?v=e5807aabe54b"></script>
 </body>
 </html>

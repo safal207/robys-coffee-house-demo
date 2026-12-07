@@ -60,4 +60,4 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(fetch(event.request, { cache: "no-store" }));
 });
 
-importScripts("./sw-core-v64.js");
+importScripts("./sw-core-v64.js?v=error-pages-20261203-1");

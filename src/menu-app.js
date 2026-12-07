@@ -1,7 +1,6 @@
 import { menuCategories, menuCopy } from "./menu-catalog.js?v=3132b4dc1273";
 import "./menu-search-clear.js";
 import "./src/choice-help-entry.js";
-import "./src/menu-feedback-entry.js";
 import { canWarmMenu } from "./src/menu-view-prefetch.js";
 import { createMenuActionsLoader } from "./src/menu-actions-loader.js";
 
@@ -342,7 +341,7 @@ function loadOrderUi() {
       const retryUrl = new URL("./menu-order-ui.js", import.meta.url);
       retryUrl.searchParams.set("retry", String(orderUiRetry));
       loading = import(retryUrl.href);
-    } else loading = import("./menu-order-ui.js?v=fff05f1df92d");
+    } else loading = import("./menu-order-ui.js?v=94bab5bf8733");
     orderUiPromise = Promise.all([loading, loadOrderStorage()]).then(([{ createMenuOrderUi }]) => {
       orderUi = createMenuOrderUi({ menuCopy, productIndex, orderProductIds,
         initialLanguage: language, localized, formatPrice, formatItemCount, imageSlug,
@@ -467,13 +466,15 @@ async function openFamilySuggestions(event) {
 familyTrigger?.addEventListener("click", openFamilySuggestions);
 
 const combosTrigger = document.querySelector("#menu-combos-trigger");
+const friendsTrigger = document.querySelector("#menu-combos-friends-trigger");
+const comboHashFilters = new Map([["#menu-combos", "all"], ["#menu-combos-takeaway", "takeaway"], ["#menu-combos-friends", "friends"]]);
 let combosUi;
 let combosUiPromise;
 let combosRetry = 0;
 const combosCopy = {
-  tr: { link: "Setler · 12", takeaway: "Al götür · 4", error: "Setler açılamadı. Menüden seçim yapabilir veya tekrar deneyebilirsiniz." },
-  en: { link: "Combos · 12", takeaway: "To go · 4", error: "Combos could not load. Choose from the menu or try again." },
-  ru: { link: "Комбо · 12", takeaway: "С собой · 4", error: "Не удалось открыть комбо. Можно выбрать из меню или попробовать ещё раз." }
+  tr: { link: "Setler · 12", friends: "Arkadaşlarla", takeaway: "Al götür · 4", error: "Setler açılamadı. Menüden seçim yapabilir veya tekrar deneyebilirsiniz." },
+  en: { link: "Combos · 12", friends: "With friends", takeaway: "To go · 4", error: "Combos could not load. Choose from the menu or try again." },
+  ru: { link: "Комбо · 12", friends: "С друзьями", takeaway: "С собой · 4", error: "Не удалось открыть комбо. Можно выбрать из меню или попробовать ещё раз." }
 };
 function loadCombosUi() {
   if (!combosUiPromise) {
@@ -482,7 +483,7 @@ function loadCombosUi() {
       const url = new URL("./menu-combos-ui.js", import.meta.url);
       url.searchParams.set("retry", String(combosRetry));
       loading = import(url.href);
-    } else loading = import("./menu-combos-ui.js?v=7ceff359f5a2");
+    } else loading = import("./menu-combos-ui.js?v=f61c95abc5e3");
     combosUiPromise = loading.then(({ createMenuCombosUi }) => {
       combosUi = createMenuCombosUi({ root: document.querySelector("#menu-combos-content"),
         productIndex, orderProductIds, initialLanguage: language, localized, formatPrice,
@@ -532,6 +533,7 @@ async function openComboSuggestions(event, filter = "all", recipeId = "") {
   } finally { finishMenuIntent(intent); }
 }
 combosTrigger?.addEventListener("click", event => { void openComboSuggestions(event); });
+friendsTrigger?.addEventListener("click", event => { void openComboSuggestions(event, "friends"); });
 document.querySelector("#menu-combos-takeaway-trigger")?.addEventListener("click", event => { void openComboSuggestions(event, "takeaway"); });
 document.addEventListener("click", event => {
   const anchor = event.target.closest?.(".choice-help-actions a");
@@ -830,7 +832,7 @@ function renderCategoryNav(focusId = null) {
 function renderMenu() {
   productImageObserver?.takeRecords();
   productImageObserver?.disconnect();
-  menuRoot.replaceChildren();
+  const fragment = document.createDocumentFragment();
   const categories = menuCategories.filter((category) => {
     const matchesCategory = activeCategory === "all" || activeCategory === category.id;
     return matchesCategory && matchesSearch(category);
@@ -840,10 +842,12 @@ function renderMenu() {
   categories.forEach((category) => {
     const section = createCategory(category);
     if (!section) return;
-    menuRoot.append(section);
+    fragment.append(section);
     rendered += 1;
   });
 
+  // One atomic DOM commit avoids intermediate live-tree layout invalidations.
+  menuRoot.replaceChildren(fragment);
   emptyState.hidden = rendered > 0;
   menuRoot.dataset.ready = "true";
   syncMenuCartState();
@@ -872,10 +876,11 @@ function translateStaticPage() {
   const skipLink = document.querySelector(".skip-link[data-localized]");
   if (skipLink) skipLink.textContent = skipLink.dataset[language] ?? skipLink.dataset.tr;
   document.querySelectorAll("[data-menu-feed]").forEach(link => { link.textContent = link.dataset[language] ?? link.dataset.tr; });
+  document.querySelectorAll(".menu-share-card a[data-localized]").forEach(link => { link.textContent = localized(link.dataset); });
 
   document.querySelectorAll("[data-menu-copy]").forEach((element) => {
     const key = element.dataset.menuCopy;
-    if (copy[key]) element.textContent = copy[key];
+    if (copy[key] && element.textContent !== copy[key]) element.textContent = copy[key];
   });
 
   searchInput.setAttribute("aria-label", copy.searchLabel);
@@ -896,6 +901,7 @@ function translateStaticPage() {
   if (familyTrigger) familyTrigger.textContent = familyCopy[language].link;
   familyUi?.refresh(language);
   if (combosTrigger) combosTrigger.textContent = combosCopy[language].link;
+  if (friendsTrigger) friendsTrigger.textContent = combosCopy[language].friends;
   const takeawayTrigger = document.querySelector("#menu-combos-takeaway-trigger");
   if (takeawayTrigger) takeawayTrigger.textContent = combosCopy[language].takeaway;
   combosUi?.refresh(language);
@@ -1014,8 +1020,8 @@ window.addEventListener("hashchange", () => {
     void openComboSuggestions(undefined, "all", recipeId);
     return;
   }
-  if (["#menu-combos", "#menu-combos-takeaway"].includes(window.location.hash)) {
-    void openComboSuggestions(undefined, window.location.hash.endsWith("-takeaway") ? "takeaway" : "all");
+  if (comboHashFilters.has(window.location.hash)) {
+    void openComboSuggestions(undefined, comboHashFilters.get(window.location.hash));
     return;
   }
   if (["#menu-family", "#kids-menu"].includes(window.location.hash)) {
@@ -1034,8 +1040,8 @@ window.addEventListener("hashchange", () => {
 if (language !== "tr") void loadMenuActions();
 
 if (["#menu-family", "#kids-menu"].includes(window.location.hash)) void openFamilySuggestions();
-if (["#menu-combos", "#menu-combos-takeaway"].includes(window.location.hash)) {
-  void openComboSuggestions(undefined, window.location.hash.endsWith("-takeaway") ? "takeaway" : "all");
+if (comboHashFilters.has(window.location.hash)) {
+  void openComboSuggestions(undefined, comboHashFilters.get(window.location.hash));
 }
 if (comboRecipeFromHash()) void openComboSuggestions(undefined, "all", comboRecipeFromHash());
 

@@ -66,6 +66,21 @@ async function waitForMenuMode(page, mode) {
   assert.equal(new URL(page.url()).pathname, mode === "feed" ? "/menu-feed.html" : mode === "grid" ? "/menu-grid.html" : "/menu.html");
   await page.locator(mode === "feed" ? '#feed[data-ready="true"]' : '#menu-root[data-ready="true"]').waitFor();
 }
+async function decodeLazyProductPhoto(page, photo, source) {
+  // Scrolling can finish before IntersectionObserver assigns src/srcset.
+  // Wait for this product's loaded full-size or compact photo, not an empty
+  // image, fallback icon, or merely a visible wrapper.
+  await photo.scrollIntoViewIfNeeded();
+  const image = await photo.elementHandle();
+  const compact = source.replace("/products/", "/products/quick-v1/").replace(/\.webp$/, "-512.webp");
+  const expectedSources = [source, compact].map(path => new URL(path, page.url()).href);
+  try {
+    await page.waitForFunction(({image, expectedSources}) =>
+      image.isConnected && image.complete && image.naturalWidth > 0 && expectedSources.includes(image.currentSrc),
+    { image, expectedSources }, { timeout: 10000 });
+    await image.evaluate(node => node.decode());
+  } finally { await image.dispose(); }
+}
 const storedOrder = page => page.evaluate(async ids => {
   const storage = await import("/order-storage.js");
   return storage.readLatestStoredOrderDraft(new Set(ids));
@@ -160,17 +175,37 @@ async function secondCardPosition(page) {
 async function assertLandingPhotoFits(page) {
   // Instagram posts are continuous content: the full-width photograph leads
   // the first screen, while the purchase controls may follow below it.
-  await page.waitForFunction(() => {
-    const card = document.querySelector(".feed-card");
-    const top = Math.max(document.querySelector(".feed-header").getBoundingClientRect().bottom,
-      document.querySelector(".feed-tools").getBoundingClientRect().bottom);
-    const bottom = document.querySelector("#menu-cart-trigger").getBoundingClientRect().top;
-    return [".feed-card-header", ".feed-photo>img"].every(selector => {
-      const node = card.querySelector(selector), box = node.getBoundingClientRect();
-      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return box.width > 0 && box.top >= top - 1 && box.bottom <= bottom + 1 && (node === hit || node.contains(hit));
+  try {
+    await page.waitForFunction(() => {
+      const card = document.querySelector(".feed-card");
+      const top = Math.max(document.querySelector(".feed-header").getBoundingClientRect().bottom,
+        document.querySelector(".feed-tools").getBoundingClientRect().bottom);
+      const bottom = document.querySelector("#menu-cart-trigger").getBoundingClientRect().top;
+      return [".feed-card-header", ".feed-photo>img"].every(selector => {
+        const node = card.querySelector(selector), box = node.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return box.width > 0 && box.top >= top - 1 && box.bottom <= bottom + 1 && (node === hit || node.contains(hit));
+      });
     });
-  });
+  } catch (error) {
+    const geometry = await page.evaluate(() => {
+      const selectors = [".feed-header", ".feed-tools", ".feed-formats", ".feed-collections",
+        ".feed-choice-links", ".my-feed-entry", ".feed-card", ".feed-card-header",
+        ".feed-photo", ".feed-photo>img", "#menu-cart-trigger"];
+      return { viewport: { width: innerWidth, height: innerHeight, scrollY },
+        elements: Object.fromEntries(selectors.map(selector => {
+          const node = document.querySelector(selector);
+          if (!node) return [selector, null];
+          const r = node.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, Math.max(0, Math.min(innerHeight - 1, r.top + r.height / 2)));
+          return [selector, { top: Math.round(r.top), bottom: Math.round(r.bottom),
+            height: Math.round(r.height), width: Math.round(r.width),
+            hidden: node.hidden, hit: hit?.className?.baseVal ?? hit?.className ?? null }];
+        })) };
+    }).catch(e => ({ observationError: e.message }));
+    console.error("LANDING_PHOTO_GEOMETRY " + JSON.stringify(geometry));
+    throw error;
+  }
 }
 async function assertPhotoActions(card) {
   const layout = await card.evaluate(node => {
@@ -234,6 +269,54 @@ async function startMacWebKitGroup(name) {
 }
 try {
   browser = await ({ chromium, firefox, webkit })[engine].launch({ headless: true });
+
+  // DES-001: real generated menu, not the dessert fixture. Native sharing is
+  // exercised at its API boundary; no message or payment leaves the test.
+  // The tart is still an ordinary product. The experimental story has its
+  // separate fixture; none of its resources should be fetched on guest routes.
+  for (const [width, language] of [[320, "ru"], [390, "tr"], [768, "en"]]) {
+    const id = "desserts:almond-tart", tart = catalog.find(product => product.id === id);
+    assert.ok(tart);
+    for (const [mode, path] of [["feed", "/menu-feed.html"], ["list", "/menu.html"], ["grid", "/menu-grid.html"]]) {
+      const context = await browser.newContext({ viewport: { width, height: 844 },
+        reducedMotion: "reduce", ignoreHTTPSErrors: true, serviceWorkers: "block" });
+      try {
+        await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+        const page = await context.newPage();
+        const errors = [], storyRequests = [];
+        observeErrors(page, errors);
+        page.on("request", request => {
+          if (/\/dessert-story(?:-loader)?\.(?:js|css)$/.test(new URL(request.url()).pathname)) storyRequests.push(request.url());
+        });
+        const query = "?view=" + mode + "&lang=" + language + (mode === "feed" ? "&item=" + encodeURIComponent(id) : "#desserts");
+        await page.goto(origin + path + query);
+        await waitForMenuMode(page, mode);
+        const card = page.locator(`${mode === "feed" ? ".feed-card" : ".full-menu-item"}[data-product-id="${id}"]`);
+        const photo = card.locator(mode === "feed" ? ".feed-photo>img" : ".full-menu-item-media img");
+        await decodeLazyProductPhoto(page, photo, tart.image);
+        assert.ok((await card.textContent()).includes(tart.item.name[language]));
+        assert.equal(await page.locator(".dessert-story-feed,.dessert-story-open,#dessert-story-modal").count(), 0);
+        await captureScreenshot(page, { path: output + "/regular-tart-" + mode + "-" + width + "-" + language + ".png" });
+        assert.deepEqual((await storedOrder(page)).lines, []);
+        if (mode === "feed") {
+          await card.locator(".feed-like").click();
+          await card.locator('.feed-like[aria-pressed="true"]').waitFor();
+          assert.deepEqual((await storedOrder(page)).lines, [], "liking must not create an order");
+          await card.locator(".feed-add").click();
+        } else {
+          await card.locator(".full-menu-item-media").click();
+          await page.locator("#menu-product-dialog[open]").waitFor();
+          await page.locator("#menu-add-to-cart").click();
+        }
+        await page.waitForFunction(() => document.querySelector("#menu-cart-count").textContent === "1");
+        assert.deepEqual((await storedOrder(page)).lines, [{ id, quantity: 1 }]);
+        assert.deepEqual(storyRequests, [], "no tart story JS or CSS on a real guest entrypoint");
+        assert.deepEqual(errors, []);
+        report.cases.push({ case: "regular-tart-no-story", mode, width, language, result: "PASS", regularOrder: true, storyRequests: 0 });
+      } finally { await context.close(); }
+    }
+  }
+
   for (const [width, height, language] of [[320, 568, "tr"], [390, 844, "ru"], [760, 900, "en"]]) {
     const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", ignoreHTTPSErrors: true, serviceWorkers: "block" });
     await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
@@ -452,7 +535,15 @@ try {
       });
       assert.ok(geometry.centerOffset <= 1, `The feed is centered at ${width}px: ${JSON.stringify(geometry)}`);
       assert.ok(geometry.width <= 460 && geometry.width >= Math.min(geometry.clientWidth, 460) - 1);
-      assert.equal(geometry.overflow, false);
+      if (geometry.overflow) {
+        const offenders = await page.evaluate(() => [...document.querySelectorAll("body *")].map(node => {
+          const box = node.getBoundingClientRect();
+          return { element: node.tagName.toLowerCase(), classes: typeof node.className === "string" ? node.className.slice(0, 100) : "",
+            left: Math.round(box.left), right: Math.round(box.right), width: Math.round(box.width) };
+        }).filter(box => box.right > innerWidth + 1 || box.left < -1).slice(0, 16));
+        console.error(`FEED_OVERFLOW_GEOMETRY ${width} ${JSON.stringify(offenders)}`);
+      }
+      assert.equal(geometry.overflow, false, `No page overflow at ${width}px`);
       assert.ok(Math.abs(geometry.photoRatio - geometry.sourceRatio) < .01, "The complete square photograph keeps its source proportions");
       assert.equal(geometry.objectFit, "contain");
       await assertPhotoActions(page.locator(".feed-card").first());
@@ -675,8 +766,8 @@ try {
     assert.match(await page.locator("#menu-cart-dialog-total").textContent(), /200/);
     await page.locator("#menu-checkout-trigger").click();
     await page.locator(".order-checkout-dialog[open]").waitFor();
-    await page.locator(".order-ticket-qr").waitFor();
-    assert.equal(await page.locator(".order-ticket-qr").count(), 1);
+    await page.locator(".order-ticket-number").waitFor();
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0, "guest view must not expose a QR");
     assert.match(await page.locator(".order-ticket-total").textContent(), /200/);
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menu-checkout-trigger").evaluate(node => node === document.activeElement), true);
@@ -695,7 +786,7 @@ try {
     await page.waitForFunction(() => document.querySelector("#menu-cart-count").textContent === "2");
     assert.match(await page.locator("#menu-cart-total").textContent(), /310/);
     assert.deepEqual(errors, []);
-    report.cases.push({ width, language, result: "PASS", totalAfterCrossPageAdd: 310, sharedCart: true, qr: true,
+    report.cases.push({ width, language, result: "PASS", totalAfterCrossPageAdd: 310, sharedCart: true, qr: false,
       focus: true, overflow: false, photoUncropped: true, photoWidth: photo.width, canonicalResponsiveBrand: true,
       discoveryFocus: true, firstMobilePhotoVisibleWithoutScrolling: width <= 760, purchaseControlsReachableByNaturalScroll: width <= 760, consoleErrors: false });
     await context.close();
@@ -800,13 +891,19 @@ try {
     await page.goto(`${origin}/menu-feed.html`);
     await page.locator('#feed[data-ready="true"]').waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const first = page.locator(".feed-card").nth(0), shortVisit = page.locator(".feed-card").nth(1), delayedPhoto = page.locator(".feed-card").nth(2);
+    const first = page.locator(".feed-card").nth(0), shortVisit = page.locator(".feed-card").nth(1),
+      delayedPhoto = page.locator(".feed-card").nth(2), belowFold = page.locator(".feed-card").nth(3);
+    // Production intentionally paints only four cards on entry, then loads
+    // eight more per page. The offscreen regression must target a mounted card.
+    assert.equal(await page.locator(".feed-card").count(), 4, "The first feed page mounts four cards before pagination");
     await first.locator(".feed-photo>img").evaluate(async image => { image.scrollIntoView({ block: "center", behavior: "instant" }); await image.decode(); });
     // This bounded wait is the measured exposure requirement, not an arbitrary
     // readiness delay: hidden or sub-second exposure must never mark a view.
     await page.waitForTimeout(1200);
     assert.equal(await first.locator(".feed-seen").getAttribute("data-seen"), "false");
-    assert.equal(await page.locator(".feed-card").nth(5).locator(".feed-seen").getAttribute("data-seen"), "false");
+    assert.ok(await belowFold.locator(".feed-photo>img").evaluate(image => image.getBoundingClientRect().top >= innerHeight),
+      "The fourth photo is still outside the initial viewport");
+    assert.equal(await belowFold.locator(".feed-seen").getAttribute("data-seen"), "false");
     assert.match(await page.locator("#feed-seen-summary").textContent(), /Viewed by you:\s*0\s*\/\s*63/i);
     await page.evaluate(async () => {
       window.__feedTestHidden = false; document.dispatchEvent(new Event("visibilitychange"));
@@ -869,7 +966,9 @@ try {
     assert.equal(await page.evaluate(id => localStorage.getItem(`robys-feed-seen-v1:${id}`), delayedId), "1");
     await page.waitForTimeout(1200);
     assert.match(await page.locator("#feed-seen-summary").textContent(), /Viewed by you:\s*2\s*\/\s*63/i);
-    assert.equal(await page.locator(".feed-card").nth(5).locator(".feed-seen").getAttribute("data-seen"), "false");
+    assert.ok(await belowFold.locator(".feed-photo>img").evaluate(image => image.getBoundingClientRect().top >= innerHeight),
+      "The fourth photo is still outside the initial viewport");
+    assert.equal(await belowFold.locator(".feed-seen").getAttribute("data-seen"), "false");
     assert.deepEqual(errors, []);
     report.cases.push({ case: "personal-views", result: "PASS", controlledVisibilityGuard: true, subSecondExposureExcluded: true,
       controlledPersistedPageRestore: true, failedImageExcluded: true, recoveredImageCounted: true, belowFoldExcluded: true, uniqueProductCount: 2 });
@@ -1037,15 +1136,15 @@ try {
       await page.locator("#menu-checkout-trigger").click();
     }
     await page.locator(".order-checkout-dialog[open]").waitFor();
-    await page.locator(".order-ticket-qr").waitFor();
-    assert.equal(await page.locator(".order-ticket-qr").count(), 1);
+    await page.locator(".order-ticket-number").waitFor();
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0, "guest view must not expose a QR");
     assert.match(await page.locator(".order-ticket-total").textContent(), /110/);
     assert.equal(await page.locator("#menu-cart-count").textContent(), "1");
     assert.equal(requests.length, 2);
     assert.notEqual(requests[0], requests[1]);
     assert.equal(new URL(requests[1]).origin, origin);
     assert.equal(new URL(requests[1]).searchParams.get("retry"), "1");
-    report.cases.push({ case: `${moduleName}-module-recovery`, result: "PASS", injectedFirstLoadFailure: true, freshRetryUrl: true, quantity: 1, total: 110, qr: true });
+    report.cases.push({ case: `${moduleName}-module-recovery`, result: "PASS", injectedFirstLoadFailure: true, freshRetryUrl: true, quantity: 1, total: 110, qr: false });
     await context.close();
   }
   {
@@ -1572,12 +1671,13 @@ try {
     await page.locator("#menu-cart-dialog[open]").waitFor();
     assert.equal(await page.locator('#menu-cart-lines select[data-product-id="cold-coffee:flavoured-iced-caffe-latte"]').inputValue(), "caramel");
     await page.locator("#menu-checkout-trigger").click();
-    await page.locator(".order-ticket-qr").waitFor();
+    await page.locator(".order-ticket-number").waitFor();
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0, "guest view must not expose a QR");
     assert.equal(moneyValue(await page.locator(".order-ticket-total").textContent()), 300);
     assert.deepEqual(errors, []);
     report.cases.push({ case: "feed-editable-pair-parity", result: "PASS", promoExpandedToComponents: true,
       pairEditedWithoutDuplicate: true, replacementSavedExplicitly: true, cartFlavorChange: "caramel",
-      sameOrderAfterListAndFeed: true, qrUsesEditedTotal: 300, consoleErrors: false });
+      sameOrderAfterListAndFeed: true, counterViewUsesEditedTotal: 300, consoleErrors: false });
     await context.close();
   }
   {
@@ -1615,7 +1715,8 @@ try {
     await page.locator("#menu-cart-trigger").click();
     await page.locator("#menu-cart-dialog[open]").waitFor();
     await page.locator("#menu-checkout-trigger").click();
-    await page.locator(".order-ticket-qr").waitFor();
+    await page.locator(".order-ticket-number").waitFor();
+    assert.equal(await page.locator(".order-ticket-qr").count(), 0, "guest view must not expose a QR");
     assert.equal(moneyValue(await page.locator(".order-ticket-total").textContent()), 110);
     await page.goto(`${origin}/menu.html`);
     await waitForMenuMode(page, "grid");
@@ -1625,6 +1726,26 @@ try {
     assert.deepEqual(errors, []);
     report.cases.push({ case: "feed-grid-list-order-and-shared-cart", result: "PASS", freshDefault: "feed",
       modes: ["feed", "grid", "list"], searchLanguageCategoryPreserved: true, qrTotal: 110, gridPreferenceAndReload: true });
+    await context.close();
+  }
+  for (const [mode, path] of [["list", "menu.html"], ["grid", "menu-grid.html"]]) {
+    const context = await browser.newContext({ viewport: { width: 320, height: 900 }, ignoreHTTPSErrors: true, serviceWorkers: "block" });
+    await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    const page = await context.newPage();
+    await page.goto(`${origin}/${path}?view=${mode}&lang=en`);
+    await waitForMenuMode(page, mode);
+    const links = page.locator('.menu-share-card a[href^="https://search.google.com/local/"]');
+    const english = ["Read Google reviews", "Write a Google review"];
+    assert.deepEqual(await links.allTextContents(), english, `${mode}: review links on direct entry`);
+    for (const [language, labels] of [
+      ["ru", ["Читать отзывы Google", "Оставить отзыв в Google"]],
+      ["tr", ["Google Yorumlarını Gör", "Google'da Yorum Yap"]],
+      ["en", english]
+    ]) {
+      await page.locator(`.lang-button[data-lang="${language}"]`).click();
+      assert.deepEqual(await links.allTextContents(), labels, `${mode}/${language}: review links after switch`);
+    }
+    report.cases.push({ case: "review-link-languages", mode, result: "PASS" });
     await context.close();
   }
   for (const [width, language, columns] of [[320,"tr",2],[390,"ru",2],[760,"en",2],[761,"en",3],[1199,"tr",3],[1200,"ru",4],[1280,"en",4]]) {
@@ -1803,6 +1924,7 @@ try {
     await page.locator("#menu-product-dialog[open]").waitFor();
     assert.match(await page.locator("#menu-product-title").textContent(), /Espresso/);
     await page.keyboard.press("Escape");
+    await page.evaluate(() => { window.__qaOldDocument = true; });
     await page.locator('#menu-category-nav [data-category="desserts"]').click();
     const changedCategoryUrl = new URL(page.url());
     assert.equal(changedCategoryUrl.hash, "#desserts");
@@ -1812,6 +1934,16 @@ try {
     await waitForMenuMode(page, "list");
     assert.equal(await page.locator('#menu-category-nav [data-category="desserts"]').getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator("#menu-product-dialog[open]").count(), 0, "Reload must not reopen a superseded product");
+    assert.equal(await page.evaluate(() => window.__qaOldDocument), undefined, "Native reload replaces the document");
+    const recoveredTart = page.locator('.full-menu-item[data-product-id="desserts:almond-tart"]');
+    const tart = catalog.find(product => product.id === "desserts:almond-tart");
+    assert.ok(tart);
+    await decodeLazyProductPhoto(page, recoveredTart.locator(".full-menu-item-media img"), tart.image);
+    assert.equal(await recoveredTart.locator(".dessert-story-open").count(), 0);
+    await recoveredTart.locator(".full-menu-item-media").click();
+    await page.locator("#menu-product-dialog[open]").waitFor();
+    assert.match(await page.locator("#menu-product-title").textContent(), /Almond Tart/);
+    await page.keyboard.press("Escape");
     await page.goto(`${origin}/menu.html#menu-combos`);
     await waitForMenuMode(page, "list");
     await page.locator(".menu-combos-card").first().waitFor();
@@ -1821,9 +1953,10 @@ try {
     await page.locator(".menu-family-card").first().waitFor();
     assert.equal(await page.locator("#menu-family").isVisible(), true);
     assert.equal(await page.evaluate(() => localStorage.getItem("robys-menu-view")), "feed");
-    assert.deepEqual(errors, []);
+    assert.deepEqual(errors, [], "No page errors during semantic route changes");
     report.cases.push({ case: "menu-mode-semantic-deep-links", result: "PASS", feedPreferenceCannotHijackCategory: true,
-      productDialogOpens: true, categoryReplacesProductIntentAcrossReload: true, comboAndFamilySectionsOpen: true, preferenceUnchanged: true });
+      productDialogOpens: true, categoryReplacesProductIntentAcrossReload: true, comboAndFamilySectionsOpen: true,
+      preferenceUnchanged: true, regularTartRecoveredAfterNativeReload: true });
     await context.close();
   }
   {
@@ -1921,43 +2054,39 @@ try {
     await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     const page = await context.newPage(); page.setDefaultTimeout(15000);
     const errors = [], audioRequests = []; observeErrors(page, errors);
-    page.on("request", request => { if (new URL(request.url()).pathname === "/menu-feedback.js") audioRequests.push(request.url()); });
+    await context.addInitScript(() => {
+      // Model returning visitors who opted in before the feature was retired.
+      localStorage.setItem("robys-menu-sound", "on");
+      window.__legacyMenuAudioCreates = 0;
+      for (const name of ["AudioContext", "webkitAudioContext"]) {
+        const Audio = window[name];
+        if (typeof Audio !== "function") continue;
+        window[name] = new Proxy(Audio, { construct(target, args) {
+          window.__legacyMenuAudioCreates++;
+          return Reflect.construct(target, args);
+        } });
+      }
+    });
+    page.on("request", request => {
+      if (/\/menu-feedback(?:-entry)?\.js$/.test(new URL(request.url()).pathname)) audioRequests.push(request.url());
+    });
     await page.goto(`${origin}/menu.html?view=list&lang=en`);
+    for (const [mode, next] of [["list", "grid"], ["grid", "feed"], ["feed", "list"]]) {
+      await waitForMenuMode(page, mode);
+      assert.equal(await page.locator(".menu-sound-toggle").count(), 0, mode);
+      await page.locator('[data-lang="ru"]').click();
+      assert.equal(await page.locator("html").getAttribute("lang"), "ru");
+      assert.deepEqual(await page.evaluate(() => [localStorage.getItem("robys-menu-sound"), window.__legacyMenuAudioCreates]),
+        ["on", 0], "Old data is still present but no longer activates an AudioContext");
+      await page.locator(`.${mode === "feed" ? "feed" : "menu"}-view-switch a[data-menu-view="${next}"]`).click();
+    }
     await waitForMenuMode(page, "list");
-    const toggle = page.locator(".menu-sound-toggle");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-    assert.equal(await page.evaluate(() => localStorage.getItem("robys-menu-sound")), null);
-    assert.equal(audioRequests.length, 0, "Optional audio is absent from initial menu requests");
-    await page.locator('[data-lang="ru"]').click();
-    assert.equal(audioRequests.length, 0, "Ordinary actions keep audio unloaded while sound is off");
-    await toggle.click();
-    await page.waitForFunction(() => localStorage.getItem("robys-menu-sound") === "on"
-      && document.querySelector(".menu-sound-toggle").dataset.soundReady === "true");
-    assert.equal(audioRequests.length, 1, "The actual toggle activation downloads audio lazily");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "true");
-    assert.equal(await toggle.getAttribute("aria-label"), "Выключить звук меню");
-    assert.equal(await toggle.getAttribute("title"), "Выключить звук меню");
-    await page.locator('[data-lang="en"]').click();
-    await page.waitForFunction(() => document.querySelector(".menu-sound-toggle").getAttribute("aria-label") === "Turn menu sound off");
-    assert.equal(await toggle.getAttribute("title"), "Turn menu sound off");
-    await page.locator('.menu-view-switch [data-menu-view="feed"]').click();
-    await waitForMenuMode(page, "feed");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "true", "Switching presentation preserves the opt in");
-    assert.equal(await page.evaluate(() => localStorage.getItem("robys-menu-sound")), "on");
-    await toggle.click();
-    await page.waitForFunction(() => localStorage.getItem("robys-menu-sound") === "off"
-      && document.querySelector(".menu-sound-toggle").dataset.soundReady === "true");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-    assert.equal(await toggle.getAttribute("aria-label"), "Turn menu sound on");
-    const requestsBeforeReload = audioRequests.length;
-    await page.reload(); await waitForMenuMode(page, "feed");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-    assert.equal(await page.evaluate(() => localStorage.getItem("robys-menu-sound")), "off");
-    assert.equal(audioRequests.length, requestsBeforeReload, "A saved mute does not download audio on reload");
+    await page.reload(); await waitForMenuMode(page, "list");
+    assert.equal(await page.locator(".menu-sound-toggle").count(), 0);
+    assert.deepEqual(audioRequests, [], "No legacy sound code on real menu interactions or reload");
     assert.deepEqual(errors, []);
-    report.cases.push({ case: "optional-menu-sound", result: "PASS", defaultOff: true, lazyActualToggleRequest: true,
-      localizedLabelAndTitle: true, optInSurvivesViewSwitch: true, muteSurvivesReload: true,
-      audioModuleRequests: audioRequests.length, applicationConsoleErrors: false, audibleOutputVerified: false });
+    report.cases.push({ case: "retired-menu-sound", result: "PASS", views: ["list", "grid", "feed"],
+      legacyOptInIgnored: true, audioModuleRequests: 0, audioContextCreates: 0 });
     await context.close();
   }
   {

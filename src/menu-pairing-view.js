@@ -3,25 +3,25 @@ import { isEditablePairDrink } from "./menu-promo-pair.js";
 
 const COPY = {
   tr: {
-    legend: "İçeceğinin yanına tatlı",
+    legend: "Kahve molana tatlı",
     hint: "Bir tatlı seç veya sadece içeceğinle devam et.",
-    drinkOnly: "Sadece içecek",
+    drinkOnly: "Sadece içecek", recommended: "Tatlı molası", smaller: "Küçük tatlı",
     pairPriceLabel: "Çift",
     total: "Bir çiftin fiyatı · bir içecek + bir tatlı",
     more: "Tüm tatlıları göster", less: "Daha az seçenek göster", extra: "Ekle"
   },
   en: {
-    legend: "Sweet with your drink",
+    legend: "A sweet break",
     hint: "Choose a dessert or keep just the drink.",
-    drinkOnly: "Just the drink",
+    drinkOnly: "Just the drink", recommended: "Sweet break", smaller: "Small treat",
     pairPriceLabel: "Pair",
     total: "Price per pair · one drink + one dessert",
     more: "See all desserts", less: "Show fewer choices", extra: "Add"
   },
   ru: {
-    legend: "Сладкое к напитку",
+    legend: "Сладкое к паузе",
     hint: "Выбери десерт или оставь только напиток.",
-    drinkOnly: "Только напиток",
+    drinkOnly: "Только напиток", recommended: "К кофе", smaller: "Небольшое сладкое",
     pairPriceLabel: "Пара",
     total: "Цена за одну пару · один напиток + один десерт",
     more: "Все десерты", less: "Свернуть выбор", extra: "Добавка"
@@ -37,7 +37,8 @@ export function createMenuPairingView({ root, preview, productIndex, onChange, l
   let expanded = false;
   let expandButton = null;
   // Editorial starting points at different prices, not popularity claims.
-  const startingIds = ["desserts:san-sebastian-cheesecake", "desserts:brownie", "desserts:cookie"];
+  const featuredId = "desserts:san-sebastian-cheesecake";
+  const smallerId = "desserts:cookie";
 
   const validProduct = (product) => product && typeof product.image === "string"
     && Number.isFinite(product.item?.price) && product.item.price > 0;
@@ -73,20 +74,18 @@ export function createMenuPairingView({ root, preview, productIndex, onChange, l
 
   function updateChoices() {
     const available = sweets();
-    const starters = startingIds.map(id => available.find(product => product.id === id)).filter(Boolean);
-    for (const product of available) {
-      if (starters.length >= 3) break;
-      if (!starters.includes(product)) starters.push(product);
-    }
-    // A remembered or expanded choice must stay visible when the list collapses.
+    const featured = available.find(p => p.id === featuredId) ?? available[0];
+    const smaller = available.find(p => p.id === smallerId && p.item.price < featured?.item.price)
+      ?? available.find(p => p.item.price < featured?.item.price);
+    const starters = [featured, smaller].filter(Boolean);
     const selected = getSelectedProduct();
-    if (selected && !starters.includes(selected)) starters.splice(2, 1, selected);
+    if (selected && !starters.includes(selected)) starters.push(selected);
     const shown = new Set(starters.map(product => product.id));
     root.querySelectorAll('input[name="menu-dessert"]').forEach(input => {
       input.closest(".menu-pairing-option").hidden = Boolean(input.value) && !expanded && !shown.has(input.value);
     });
     if (expandButton) {
-      expandButton.hidden = available.length <= 3;
+      expandButton.hidden = available.length <= starters.length;
       expandButton.textContent = expanded ? COPY[language].less : COPY[language].more;
       expandButton.setAttribute("aria-expanded", String(expanded));
     }
@@ -101,7 +100,7 @@ export function createMenuPairingView({ root, preview, productIndex, onChange, l
     });
     updateChoices();
     preview.replaceChildren();
-    preview.hidden = !dessert;
+    preview.hidden = !dessert || !expanded;
     if (!drink) return;
     if (!dessert) {
       if (summary) summary.textContent = `${COPY[language].drinkOnly} · ${price(drink.item.price)}`;
@@ -133,14 +132,13 @@ export function createMenuPairingView({ root, preview, productIndex, onChange, l
     input.name = "menu-dessert";
     input.value = dessert?.id ?? "";
     const images = element("span", "menu-pairing-images");
-    images.append(photo(drink));
-    if (dessert) images.append(photo(dessert));
+    images.append(photo(dessert ?? drink));
     const total = drink.item.price + (dessert?.item.price ?? 0);
-    label.append(input, images,
-      element("span", "menu-pairing-name", dessert ? name(dessert) : COPY[language].drinkOnly),
-      element("span", "menu-pairing-price", dessert
-        ? `${COPY[language].pairPriceLabel} · ${price(total)}` : price(total)));
-    if (dessert) label.append(element("span", "menu-pairing-extra", `${COPY[language].extra} +${price(dessert.item.price)}`));
+    const details = element("span", "menu-pairing-choice");
+    details.append(element("span", "menu-pairing-name", dessert ? name(dessert) : COPY[language].drinkOnly));
+    const badge = dessert?.id === featuredId ? COPY[language].recommended : dessert?.id === smallerId ? COPY[language].smaller : "";
+    if (badge) details.append(element("span", "menu-pairing-extra", badge));
+    label.append(input, images, details, element("span", "menu-pairing-price", price(total)));
     return label;
   }
 
@@ -169,7 +167,7 @@ export function createMenuPairingView({ root, preview, productIndex, onChange, l
     if (!getSelectedProduct()) selectedId = "";
     const fieldset = element("fieldset", "menu-pairing-fieldset");
     const legend = element("legend", "", COPY[language].legend);
-    const hint = element("p", "menu-pairing-hint", COPY[language].hint);
+
     const options = element("div", "menu-pairing-options");
     options.id = "menu-dessert-options";
     options.append(option(current), ...sweets().map((dessert) => option(current, dessert)));
@@ -178,12 +176,12 @@ export function createMenuPairingView({ root, preview, productIndex, onChange, l
     expandButton.setAttribute("aria-controls", options.id);
     expandButton.addEventListener("click", () => {
       expanded = !expanded;
-      updateChoices();
+      updateSelection();
     });
-    summary = element("output", "menu-pairing-summary");
+    summary = element("output", "menu-pairing-summary visually-hidden");
     summary.setAttribute("aria-live", "polite");
     summary.setAttribute("aria-atomic", "true");
-    fieldset.append(legend, hint, options, expandButton, summary);
+    fieldset.append(legend, options, expandButton, summary);
     root.replaceChildren(fieldset);
     root.hidden = false;
     root.lang = language;

@@ -50,13 +50,34 @@ export const checkoutCopy = {
     note: "QR не подтверждает оплату. Оплата проходит на кассе.", priceNote: "Сумма рассчитана по актуальным ценам меню." }
 };
 
+const displayOnlyCopy = {
+  tr: { instructions: "Bu ekranı kasiyere göster. Ödeme kasada yapılır.", note: "Bu ekran ödeme onayı değildir.",
+    draftChangedNote: "Ekranda önceki sipariş var. Güncel sepeti göster.", regenerate: "Güncel siparişi göster",
+    draftEmpty: "Sepet boş. Menüden ürün ekle.", ready: "Güncel siparişi göster.",
+    invalid: "Sipariş açılamadı. Menüdeki seçimini kontrol et.", large: "Sipariş çok büyük. Sepetini kasiyere göster.",
+    legacyConflict: "Sepetinin iki sürümü var. Devam etmeden önce birini seç." },
+  en: { instructions: "Show this screen to the cashier. Pay at the counter.", note: "This screen is not proof of payment.",
+    draftChangedNote: "This screen shows the previous order. Display your current cart.", regenerate: "Show current order",
+    draftEmpty: "Your cart is empty. Add an item from the menu.", ready: "Show your current order.",
+    invalid: "This order could not be opened. Check your menu selection.", large: "This order is too large. Show the cashier your cart.",
+    legacyConflict: "There are two versions of your cart. Choose one before continuing." },
+  ru: { instructions: "Покажи этот экран кассиру. Оплата на кассе.", note: "Этот экран не подтверждает оплату.",
+    draftChangedNote: "На экране прежний заказ. Покажи актуальную корзину.", regenerate: "Показать актуальный заказ",
+    draftEmpty: "Корзина пуста. Добавь позицию из меню.", ready: "Покажи актуальный заказ.",
+    invalid: "Не удалось открыть заказ. Проверь выбор в меню.", large: "Заказ слишком большой. Покажи кассиру корзину.",
+    legacyConflict: "Найдены два варианта корзины. Выбери один, чтобы продолжить." }
+};
+
 const locale = { tr: "tr-TR", en: "en-GB", ru: "ru-RU" };
 const ticketStorage = createTicketStorage();
 const productSlug = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
   .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const orderProductIds = new Set(menuCategories.flatMap(category =>
-  (category.items ?? category.groups?.flatMap(group => group.items) ?? [])
-    .map(item => `${category.id}:${item.id ?? productSlug(item.name.en)}`)));
+const orderProductPhotos = new Map(menuCategories.flatMap(category =>
+  (category.items ?? category.groups?.flatMap(group => group.items) ?? []).map(item => {
+    const slug = productSlug(item.name.en);
+    return [`${category.id}:${item.id ?? slug}`, item.image ?? `src/products/menu-v1/${category.id}--${slug}.webp`];
+  })));
+const orderProductIds = new Set(orderProductPhotos.keys());
 let activeDialog;
 let activeDismiss;
 const element = (tag, className, text) => {
@@ -104,8 +125,8 @@ export function createOrderQr(url, language = "tr") {
   return svg;
 }
 
-export function checkoutErrorMessage(error, language = "tr") {
-  const copy = checkoutCopy[language] ?? checkoutCopy.tr;
+export function checkoutErrorMessage(error, language = "tr", { displayOnly = false } = {}) {
+  const copy = { ...(checkoutCopy[language] ?? checkoutCopy.tr), ...(displayOnly ? displayOnlyCopy[language] ?? displayOnlyCopy.tr : {}) };
   if (error?.name === "OrderLegacyConflictError") return copy.legacyConflict;
   if (error?.code === "empty-order") return copy.empty;
   if (error?.code === "invalid-variant") return copy.variant;
@@ -114,33 +135,86 @@ export function checkoutErrorMessage(error, language = "tr") {
   return copy.invalid;
 }
 
-export function renderTicketContent(root, ticket, language = "tr", { cashier = false, cashierUrl } = {}) {
-  const lang = Object.hasOwn(checkoutCopy, language) ? language : "tr";
-  const copy = checkoutCopy[lang];
+function orderPhoto(item, groupQuantity, counterDisplay, linePrice) {
+  const frame = element("div", counterDisplay ? "order-counter-card" : "order-ticket-photo");
+  const path = orderProductPhotos.get(item.id);
+  const title = [item.name, item.variantName].filter(Boolean).join(" · ");
+  if (path || counterDisplay) {
+    const photo = counterDisplay ? element("span", "order-counter-photo") : frame;
+    if (path) {
+      const image = element("img", counterDisplay ? "order-counter-image" : "");
+      image.src = new URL(path, siteRootUrl()).href;
+      image.alt = "";
+      image.loading = "lazy";
+      image.decoding = "async";
+      photo.append(image);
+    }
+    if (counterDisplay) frame.append(photo);
+  }
+  const quantity = element("span", "order-ticket-photo-quantity", `${groupQuantity * item.quantity}×`);
+  if (counterDisplay) {
+    const meta = element("div", "order-counter-meta");
+    meta.append(element("strong", "order-ticket-item-name order-counter-caption", title));
+    const facts = element("div", "order-counter-facts");
+    facts.append(quantity);
+    if (linePrice) facts.append(linePrice);
+    meta.append(facts);
+    frame.append(meta);
+  } else frame.append(quantity);
+  return frame;
+}
+
+export function renderTicketContent(root, ticket, language = "tr", { cashier = false, cashierUrl, counterDisplay = false } = {}) {
+  const lang = !counterDisplay && Object.hasOwn(checkoutCopy, language) ? language : "tr";
+  const copy = { ...checkoutCopy[lang], ...(counterDisplay && !cashierUrl ? displayOnlyCopy[lang] : {}) };
   const quote = quoteOrderTicket(ticket, lang);
   root.replaceChildren();
   root.lang = lang;
-  const heading = element(cashier ? "h1" : "h2", "order-ticket-title", cashier ? copy.cashierTitle : copy.title);
+  const heading = element(cashier ? "h1" : "h2", "order-ticket-title", counterDisplay ? "Sipariş numarası" : cashier ? copy.cashierTitle : copy.title);
   heading.id = "order-checkout-title";
   const number = element("strong", "order-ticket-number", ticketOrderNumber(ticket));
   const status = element("p", "order-ticket-status", copy.awaiting);
   status.setAttribute("role", "status");
   const instructions = element("p", "order-ticket-instructions", cashier ? copy.cashierInstructions : copy.instructions);
-  root.append(heading, number, status, instructions);
-  if (!cashier && cashierUrl) root.append(createOrderQr(cashierUrl, lang));
-  root.append(element("h3", "order-ticket-section-title", copy.composition));
   const list = element("ul", "order-ticket-lines");
   for (const group of quote.groups) {
     const row = element("li", "order-ticket-line");
     const name = group.items.map((item) => `${item.quantity > 1 ? `${item.quantity} × ` : ""}${item.name}${item.variantName ? ` · ${item.variantName}` : ""}`).join(" + ");
-    row.append(element("strong", "order-ticket-item-name", `${group.quantity} × ${name}`),
-      element("span", "order-ticket-line-price", money(group.lineTotalMinor, lang)));
+    if (!counterDisplay) row.append(element("strong", "order-ticket-item-name", `${group.quantity} × ${name}`));
+    const price = element("span", "order-ticket-line-price", money(group.lineTotalMinor, lang));
+    if (counterDisplay || cashier) {
+      const photos = element("div", counterDisplay ? "order-counter-grid" : "order-ticket-photos");
+      if (!counterDisplay) photos.setAttribute("aria-hidden", "true");
+      if (counterDisplay && group.items.length > 1) {
+        const bundle = element("div", "order-counter-bundle");
+        bundle.append(element("strong", "", `${group.quantity}× Set`), price);
+        row.append(bundle);
+      }
+      photos.append(...group.items.filter(item => counterDisplay || orderProductPhotos.has(item.id))
+        .map(item => orderPhoto(item, group.quantity, counterDisplay, group.items.length === 1 ? price : undefined)));
+      row.append(photos);
+    }
+    if (!counterDisplay) row.append(price);
     list.append(row);
   }
   const total = element("p", "order-ticket-total");
   total.append(element("span", "", copy.total), element("strong", "", money(quote.totalMinor, lang)));
   const created = element("p", "order-ticket-created", `${copy.created}: ${new Intl.DateTimeFormat(locale[lang], { dateStyle: "short", timeStyle: "short" }).format(ticket.createdAt)}`);
-  root.append(list, total, element("p", "order-ticket-note", copy.priceNote), created, element("p", "order-ticket-note", copy.note));
+  const priceNote = element("p", "order-ticket-note", copy.priceNote);
+  const paymentNote = element("p", "order-ticket-note", copy.note);
+  if (counterDisplay) {
+    const summary = element("div", "order-counter-summary");
+    summary.append(heading, number, total, status);
+    const body = element("div", "order-counter-body");
+    const details = element("details", "order-counter-details");
+    details.append(element("summary", "order-counter-details-title", "Sipariş bilgileri"), instructions, priceNote, created, paymentNote);
+    body.append(list, details);
+    root.append(summary, body);
+  } else {
+    root.append(heading, number, status, instructions);
+    if (!cashier && cashierUrl) root.append(createOrderQr(cashierUrl, lang));
+    root.append(element("h3", "order-ticket-section-title", copy.composition), list, total, priceNote, created, paymentNote);
+  }
   return quote;
 }
 
@@ -150,9 +224,9 @@ function siteRootUrl() {
 }
 
 export async function openOrderCheckout({ draft, language = "tr", returnFocus = document.activeElement,
-  shouldOpen = () => true } = {}) {
+  shouldOpen = () => true, qrEnabled = false } = {}) {
   const lang = Object.hasOwn(checkoutCopy, language) ? language : "tr";
-  const copy = checkoutCopy[lang];
+  const copy = { ...checkoutCopy[lang], ...(!qrEnabled ? displayOnlyCopy[lang] : {}) };
   activeDismiss?.();
   const counterConfig = await readCounterConfiguration(siteRootUrl());
   // The guest may resume choosing while configuration is loading. A stale
@@ -180,6 +254,7 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
   const dialog = element("dialog", "order-checkout-dialog");
   dialog.setAttribute("aria-labelledby", "order-checkout-title");
   dialog.setAttribute("aria-modal", "true");
+  dialog.lang = lang;
   const shell = element("div", "order-checkout-shell");
   const close = element("button", "order-checkout-close", "×");
   close.type = "button";
@@ -187,7 +262,6 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
   const content = element("div", "order-ticket-content");
   let ticket = null;
   let error;
-  let url;
   const heading = element("h2", "order-ticket-title", copy.title);
   heading.id = "order-checkout-title";
   const loading = element("p", "order-ticket-instructions", copy.loading);
@@ -199,6 +273,7 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
   edit.type = "button";
   actions.append(edit);
   const update = element("section", "order-ticket-update");
+  update.lang = lang;
   update.hidden = true;
   const updateStatus = element("div", "order-ticket-update-status");
   updateStatus.setAttribute("role", "status");
@@ -235,13 +310,25 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
     return current;
   };
   const replaceTicket = next => {
-    const nextUrl = buildCashierUrl(next, lang, siteRootUrl());
+    const nextUrl = qrEnabled ? buildCashierUrl(next, lang, siteRootUrl()) : undefined;
     const nextContent = element("div", "order-ticket-content");
-    renderTicketContent(nextContent, next, lang, { cashierUrl: nextUrl });
+    renderTicketContent(nextContent, next, lang, { cashierUrl: nextUrl, counterDisplay: !qrEnabled });
+    const restoreClose = document.activeElement === close;
+    if (!qrEnabled) {
+      const body = nextContent.querySelector(".order-counter-body");
+      nextContent.querySelector(".order-counter-summary").append(close);
+      body.prepend(update);
+      body.append(actions);
+      const counterCopy = { ...checkoutCopy.tr, ...displayOnlyCopy.tr };
+      close.setAttribute("aria-label", counterCopy.close);
+      edit.textContent = counterCopy.change;
+      dialog.classList.add("order-checkout-counter");
+    }
     content.replaceChildren(...nextContent.childNodes);
-    content.lang = lang;
+    content.lang = nextContent.lang;
+    if (restoreClose) close.focus({ preventScroll: true });
     ticket = next;
-    url = nextUrl;
+    if (!nextUrl) return;
     if (!open) {
       open = element("a", "order-ticket-button order-ticket-button-primary", copy.open);
       open.target = "_blank";
@@ -317,7 +404,7 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
     } catch (caught) {
       if (closed || generation !== refreshGeneration) return;
       updateError.textContent = caught?.name === "OrderLegacyConflictError" || typeof caught?.code === "string"
-        ? checkoutErrorMessage(caught, lang) : copy.draftUnavailable;
+        ? checkoutErrorMessage(caught, lang, { displayOnly: !qrEnabled }) : copy.draftUnavailable;
       updateError.hidden = false;
     } finally {
       if (!closed && generation === refreshGeneration) {
@@ -360,7 +447,7 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
   dialog.addEventListener("keydown", (event) => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); dismiss(); return; }
     if (event.key !== "Tab") return;
-    const controls = [...dialog.querySelectorAll("button:not(:disabled),a[href]")]
+    const controls = [...dialog.querySelectorAll("button:not(:disabled),a[href],summary,[tabindex=\"0\"]")]
       .filter(node => node.getClientRects().length > 0);
     const first = controls[0], last = controls.at(-1);
     const outsideControls = !controls.includes(document.activeElement);
@@ -394,7 +481,7 @@ export async function openOrderCheckout({ draft, language = "tr", returnFocus = 
     if (!closed && initialGeneration === refreshGeneration) {
       error = caught;
       const message = element("p", "order-ticket-error", caught?.name === "OrderLegacyConflictError" || typeof caught?.code === "string"
-        ? checkoutErrorMessage(caught, lang) : copy.draftUnavailable);
+        ? checkoutErrorMessage(caught, lang, { displayOnly: !qrEnabled }) : copy.draftUnavailable);
       message.setAttribute("role", "alert");
       content.replaceChildren(heading, message);
     }

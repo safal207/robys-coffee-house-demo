@@ -86,7 +86,7 @@ const checkoutSource = readFileSync("src/order-checkout.js", "utf8");
 const checkout = checkoutSource.slice(checkoutSource.indexOf("export async function openOrderCheckout("))
   .replace("export async function", "async function");
 assert(checkout.startsWith("async function openOrderCheckout("));
-for (const mode of ["cancel-config", "cancel-latest", "current", "legacy-conflict"]) {
+for (const mode of ["cancel-config", "cancel-latest", "current", "legacy-conflict", "display-only"]) {
   let resolveConfig, resolveLatest, current = true, reads = 0, recovery = 0;
   let signalLatestRead;
   const latestReadStarted = new Promise(resolve => { signalLatestRead = resolve; });
@@ -98,7 +98,7 @@ for (const mode of ["cancel-config", "cancel-latest", "current", "legacy-conflic
   const staticRecovery = new Error("entered-static-recovery");
   class OrderLegacyConflictError extends Error { constructor() { super("unresolved legacy draft"); this.name = "OrderLegacyConflictError"; } }
   const context = {
-    checkoutCopy: { en: {} }, activeDismiss: null, ticketStorage: {}, document: { activeElement: {} },
+    checkoutCopy: { en: {} }, displayOnlyCopy: { en: {} }, activeDismiss: null, ticketStorage: {}, document: { activeElement: {} },
     orderProductIds: validIds, OrderLegacyConflictError,
     siteRootUrl: () => "https://example.test/cafe/",
     readCounterConfiguration: () => new Promise(resolve => { resolveConfig = resolve; }),
@@ -119,12 +119,12 @@ for (const mode of ["cancel-config", "cancel-latest", "current", "legacy-conflic
     window: { location: { assign: url => redirects.push(url) } }
   };
   const open = runInNewContext(`${checkout}\nopenOrderCheckout`, context);
-  const pending = open({ draft: staleDraft, language: "en", shouldOpen: () => current });
+  const pending = open({ draft: staleDraft, language: "en", shouldOpen: () => current, qrEnabled: mode !== "display-only" });
   const settled = pending.then(value => ({ value }), error => ({ error }));
   assert.equal(ticketInputs.length, 0); assert.equal(reads, 0);
   if (mode === "cancel-config") current = false;
-  resolveConfig({ enabled: true });
-  if (mode !== "cancel-config") {
+  resolveConfig({ enabled: mode !== "display-only" });
+  if (mode !== "cancel-config" && mode !== "display-only") {
     await latestReadStarted;
     assert.equal(reads, 1); assert.equal(ticketInputs.length, 0);
     if (mode === "cancel-latest") current = false;
@@ -138,8 +138,8 @@ for (const mode of ["cancel-config", "cancel-latest", "current", "legacy-conflic
     assert.equal(ticketInputs[0], latestDraft, "Only the latest canonical draft may create the counter ticket");
     assert.notEqual(ticketInputs[0], staleDraft);
     assert.equal(result.value.redirected, true);
-  } else if (mode === "legacy-conflict") {
-    assert.equal(result.error, staticRecovery, "An unresolved fork goes to the static recovery dialog");
+  } else if (mode === "legacy-conflict" || mode === "display-only") {
+    assert.equal(result.error, staticRecovery, "Display-only and recovery stay in the local dialog");
     assert.equal(recovery, 1);
   } else {
     assert.equal(result.value.cancelled, cancelled);

@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { MENU_STYLE_INPUTS, readMenuStylesBundleInputs, verifyMenuStylesBundle } from "./menu-styles-bundle.mjs";
+import { HOME_STYLE_INPUTS, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
 
 const modulePath = fileURLToPath(import.meta.url);
 const root = resolve(dirname(modulePath), "..");
@@ -44,10 +45,18 @@ function verifyDiscoverWordmarkStylesheet(discoverGuard) {
 function verifyAccessibleBrandCopy(html, page) {
   assert.match(html, /class=["'][^"']*brand-copy[^"']*["'][^>]*>[\s\S]*?<strong>ROBY'S<\/strong>[\s\S]*?<small>COFFEE HOUSE<\/small>/i, `${page} must preserve accessible brand text`);
   if (page === "menu.html") {
-    assert.deepEqual(MENU_STYLE_INPUTS.slice(-3).map(({ source }) => source),
+    // Preserve the reviewed brand cascade even when later non-brand styles
+    // are appended to the single menu bundle (for example, taste-cart.css).
+    const menuLayers = MENU_STYLE_INPUTS.map(({ source }) => source);
+    const securityIndex = menuLayers.indexOf("menu-security-v2.css");
+    assert.ok(securityIndex >= 0, "menu must include the reviewed security CSS layer");
+    assert.deepEqual(menuLayers.slice(securityIndex, securityIndex + 3),
       ["menu-security-v2.css", "brand-photo-logo.css", "order-checkout.css"],
       "menu must preserve the approved brand layer after security and before checkout");
     verifyMenuStylesBundle(readMenuStylesBundleInputs(root));
+  } else if (page === "index.html") {
+    assert(HOME_STYLE_INPUTS.includes("brand-photo-logo.css"), "home must preserve the approved brand in the blocking bundle");
+    verifyHomeStylesBundle(root);
   } else {
     assert.match(html, new RegExp(`brand-photo-logo\\.css\\?v=${IDENTITY_REVISION}`), `${page} must statically link the owner-approved v4 identity stylesheet`);
   }

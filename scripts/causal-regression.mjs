@@ -69,6 +69,22 @@ export function validateGraph(graph, { files, scripts, featureIds } = {}) {
       if (files && !files.some(file => matchesPath(file, pattern))) fail(`Source pattern matches no tracked file: ${pattern}`);
     }
   }
+  // A deleted feature still has an impact owner. Exact retirement entries
+  // never match arbitrary paths, and an asset cannot silently return as retired.
+  const retired = new Set();
+  for (const component of graph.components) {
+    if (!Object.hasOwn(component, 'retiredPaths')) continue;
+    if (!Array.isArray(component.retiredPaths) || component.retiredPaths.length === 0) fail(`Invalid retired paths: ${component.id}`);
+    for (const file of component.retiredPaths) {
+      if (!safePath(file) || !/^[a-zA-Z0-9._/-]+$/.test(file)) fail(`Retired path must be literal: ${file}`);
+      if (retired.has(file)) fail(`Duplicate retired path: ${file}`);
+      if (files?.includes(file)) fail(`Retired path is restored: ${file}`);
+      if (graph.components.some(node => node.paths.some(pattern => matchesPath(file, pattern)))) {
+        fail(`Retired path overlaps an active source pattern: ${file}`);
+      }
+      retired.add(file);
+    }
+  }
   const active = new Set(), visited = new Set();
   function visit(id) {
     if (active.has(id)) fail(`Dependency cycle: ${id}`);
@@ -118,7 +134,8 @@ export function validateGraph(graph, { files, scripts, featureIds } = {}) {
 export function impactPlan(graph, changedPaths, scope = 'affected') {
   if (!['all', 'affected'].includes(scope)) fail('Invalid scope');
   if (!Array.isArray(changedPaths) || changedPaths.some(path => !safePath(path))) fail('Invalid changed paths');
-  const direct = graph.components.filter(node => changedPaths.some(path => node.paths.some(pattern => matchesPath(path, pattern)))).map(node => node.id);
+  const owns = (node, path) => node.retiredPaths?.includes(path) || node.paths.some(pattern => matchesPath(path, pattern));
+  const direct = graph.components.filter(node => changedPaths.some(path => owns(node, path))).map(node => node.id);
   const impacted = new Set(scope === 'all' ? graph.components.map(node => node.id) : direct);
   let progress = true;
   while (progress) {
@@ -130,7 +147,7 @@ export function impactPlan(graph, changedPaths, scope = 'affected') {
   return { scope, changedPaths: unique(changedPaths).sort(), directComponents: direct, impactedComponents: [...impacted].sort(),
     impactedJourneys: graph.journeys.filter(journey => journey.components.some(id => impacted.has(id))).map(journey => journey.id),
     selectedChecks, externalChecks: checks.filter(check => check.execution === 'existing-workflow').map(check => check.id),
-    unmappedPaths: changedPaths.filter(path => !graph.components.some(node => node.paths.some(pattern => matchesPath(path, pattern)))),
+    unmappedPaths: changedPaths.filter(path => !graph.components.some(node => owns(node, path))),
     matrix: { include: checks.filter(check => check.execution === 'pipeline').map(check => ({ id: check.id, kind: check.kind, browsers: check.browsers ?? [] })) } };
 }
 

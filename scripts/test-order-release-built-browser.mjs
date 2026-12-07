@@ -173,13 +173,58 @@ async function clearCart(page) {
   await page.locator("#menu-cart-dialog[open]").waitFor({ state: "hidden" });
 }
 
-async function verifyQrAndCashier(page, context, language, expectedTotal, expectedNames, id) {
+async function verifyTurkishCounter(page, expectedTotal, id, expectedCashierNames) {
   assert.equal((await page.locator("#menu-cart-dialog-total").textContent()).trim(), `${expectedTotal} ₺`);
-  assert.ok((await page.locator("#menu-checkout-trigger").innerText()).includes(`${expectedTotal} ₺`), "The next-step button carries the current total");
+  assert.ok((await page.locator("#menu-checkout-trigger").innerText()).includes(`${expectedTotal} ₺`));
   await page.locator("#menu-checkout-trigger").click();
+  const ticket = page.locator(".order-checkout-dialog[open]");
+  await ticket.locator(".order-ticket-number").waitFor();
+  assert.equal(await ticket.locator(".order-ticket-content").getAttribute("lang"), "tr");
+  assert.equal((await ticket.locator(".order-counter-summary .order-ticket-total strong").textContent()).trim(), `${expectedTotal} ₺`);
+  const labels = await ticket.locator(".order-counter-card .order-ticket-item-name").allTextContents();
+  assert.equal(labels.length, expectedCashierNames.length);
+  for (const name of expectedCashierNames) assert.ok(labels.some(label => label.includes(name)),
+    `Turkish counter display includes ${name}; actual labels: ${labels.join(", ")}`);
+  assert.equal(await ticket.locator(".order-ticket-qr, a[href*=cashier]").count(), 0, "Unapproved QR and cashier transfer link are absent");
+  assert.equal(await ticket.locator(".order-counter-card button").count(), 0, "Counter items are not a swipe or tap gallery");
+  assert.equal(await ticket.locator(".order-counter-summary .order-checkout-close").getAttribute("aria-label"), "Kapat");
+  const counterGeometry = await ticket.evaluate(dialog => {
+    const body = dialog.querySelector(".order-counter-body");
+    const header = dialog.querySelector(".order-counter-summary");
+    const top = header.getBoundingClientRect().top;
+    body.scrollTop = body.scrollHeight;
+    const close = header.querySelector(".order-checkout-close").getBoundingClientRect();
+    const result = {
+      stable: top === header.getBoundingClientRect().top,
+      width: body.clientWidth, scroll: body.scrollWidth,
+      closeVisible: close.width >= 44 && close.height >= 44 && close.top >= 0 && close.bottom <= innerHeight,
+    };
+    body.scrollTop = 0;
+    return result;
+  });
+  assert.equal(counterGeometry.stable, true, "Cashier header does not scroll away");
+  assert.equal(counterGeometry.closeVisible, true, "Close remains visible within the viewport");
+  assert.ok(counterGeometry.scroll <= counterGeometry.width + 1, "Counter details fit without horizontal scrolling");
+  await ticket.screenshot({ path: join(output, `${id}-counter.png`) });
+  await ticket.locator(".order-checkout-close").click();
+  await ticket.waitFor({ state: "detached" });
+  return { total: expectedTotal, counterLanguage: "tr", counterLines: labels, qrAbsent: true };
+}
+
+async function verifyExplicitLegacyQr(page, context, language, expectedTotal, expectedNames, id, expectedCashierNames) {
+  // Not reachable from the default guest UI. Use the same emitted checkout with
+  // explicit legacy opt-in to keep decoding and compatibility coverage.
+  await page.evaluate(async opts => {
+    const { openOrderCheckout } = await import("/order-checkout.js");
+    await openOrderCheckout({ draft: JSON.parse(localStorage.getItem(opts.key)), language: opts.language, qrEnabled: true });
+  }, { key: storageKey, language });
   const checkout = page.locator(".order-checkout-dialog[open]");
   await checkout.waitFor();
   assert.equal((await checkout.locator(".order-ticket-total strong").textContent()).trim(), `${expectedTotal} ₺`);
+  const guestLines = await checkout.locator(".order-ticket-item-name").allTextContents();
+  assert.equal(guestLines.length, expectedNames.length);
+  for (const name of expectedNames) assert.ok(guestLines.some(line => line.includes(name)),
+    `Guest checkout in ${language} includes ${name}`);
   const bytes = await checkout.locator(".order-ticket-qr").screenshot({ path: join(output, `${id}-qr.png`) });
   const png = PNG.sync.read(bytes);
   const decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height, { inversionAttempts: "attemptBoth" });
@@ -193,15 +238,30 @@ async function verifyQrAndCashier(page, context, language, expectedTotal, expect
   try {
     await cashier.goto(decoded.data, { waitUntil: "domcontentloaded" });
     await cashier.locator("#cashier-ticket .order-ticket-line").first().waitFor();
-    assert.equal(await cashier.locator("html").getAttribute("lang"), language);
-    assert.equal((await cashier.locator(".order-ticket-total strong").textContent()).trim(), `${expectedTotal} ₺`);
-    const lines = await cashier.locator(".order-ticket-item-name").allTextContents();
-    assert.equal(lines.length, expectedNames.length);
-    for (const name of expectedNames) assert.ok(lines.some(line => line.includes(name)), `Cashier includes ${name}`);
-    assert.equal(await cashier.locator(".order-ticket-error").count(), 0);
+    // UI locale follows the QR initially and remains explicitly selectable.
+    await cashier.locator(".cashier-turkish-note").waitFor();
+    const itemNames = cashier.locator(".order-ticket-item-name");
+    async function assertCashierLocale(locale) {
+      await cashier.waitForFunction(lang => document.documentElement.lang === lang
+        && document.querySelector(`[data-cashier-language="${lang}"]`)?.getAttribute("aria-pressed") === "true", locale);
+      await cashier.waitForFunction(names => {
+        const labels = Array.from(document.querySelectorAll(".order-ticket-item-name"));
+        return labels.length === names.length && labels.every(label => label.closest("#cashier-ticket")?.lang === "tr" || label.lang === "tr")
+          && names.every(name => labels.some(label => label.textContent.includes(name)));
+      }, expectedCashierNames);
+      assert.equal((await cashier.locator(".order-ticket-total strong").textContent()).trim(), `${expectedTotal} ₺`);
+      assert.equal(await cashier.locator(".order-ticket-error").count(), 0);
+    }
+    await assertCashierLocale(language);
+    for (const locale of ["ru", "en", "tr", language]) {
+      await cashier.locator(`[data-cashier-language="${locale}"]`).click();
+      await assertCashierLocale(locale);
+    }
+    const lines = await itemNames.allTextContents();
     await cashier.screenshot({ path: join(output, `${id}-cashier.png`) });
     await checkout.screenshot({ path: join(output, `${id}-checkout.png`) });
-    return { total: expectedTotal, decodedQrMatchesCashierLink: true, cashierLanguage: language, cashierLines: lines };
+    return { total: expectedTotal, decodedQrMatchesCashierLink: true, guestLanguage: language,
+      guestLines, cashierLanguage: language, cashierLines: lines };
   } finally {
     await cashier.close();
     await checkout.locator(".order-checkout-close").click();
@@ -263,19 +323,24 @@ try {
             await page.locator("#menu-cart-dialog[open]").waitFor(); await waitLines(page, expectedFamily);
             assert.equal(await page.locator(".menu-cart-bump").isVisible(), false, "Unrelated orders have no offer");
             const canonicalRevision = await verifyCanonical(page, expectedFamily);
-            const qr = await verifyQrAndCashier(page, context, language, 95, [names[language].milk, names[language].simit], `${engine}-${language}-${width}-family`);
+            const counter = await verifyTurkishCounter(page, 95, `${engine}-${language}-${width}-family`, [names.tr.milk, names.tr.simit]);
+            const legacy = await verifyExplicitLegacyQr(page, context, language, 95, [names[language].milk, names[language].simit],
+              `${engine}-${language}-${width}-opt-in`, [names.tr.milk, names.tr.simit]);
             await clearCart(page); await page.close();
-            return { width, language, removedCookie: true, exactLines: expectedFamily, canonicalRevision, clearedAfterQr: true, ...qr };
+            return { width, language, removedCookie: true, exactLines: expectedFamily, canonicalRevision, clearedAfterCheckout: true, counter, legacy };
           });
           await runCase(`${engine}-${language}-${width}-cart-ready`, context, async () => {
             const page = await context.newPage(); await openMenu(page, language);
             await page.locator('[data-product-id="hot-coffee:caffe-latte"] .full-menu-item-media').click();
             await page.locator("#menu-product-dialog[open]").waitFor();
-            const coffeeName = await page.locator("#menu-product-title").innerText();
+            await page.locator('#menu-pairing-picker[data-ready="true"]').waitFor();
             await page.locator("#menu-add-to-cart").click();
             await page.locator("#menu-cart-dialog[open]").waitFor();
             await waitLines(page, [{ id: "hot-coffee:caffe-latte", quantity: 1 }]);
             const offer = page.locator(".menu-cart-bump:not([hidden])");
+            assert.equal(await offer.isVisible(), false, "Do not repeat the optional dessert after the guest chose a single coffee");
+            await page.reload({ waitUntil: "domcontentloaded" });
+            await page.locator("#menu-cart-trigger").click();
             await offer.waitFor();
             assert.equal(await offer.getAttribute("data-product-id"), "desserts:macaron");
             assert.match(await offer.innerText(), /210 ₺/, "The optional extra shows the complete resulting total");
@@ -295,14 +360,13 @@ try {
             const action = await checkout.boundingBox();
             assert.ok(action.y >= 0 && action.y + action.height <= (await page.viewportSize()).height + 1, "The next-step action is reachable");
             await page.locator("#menu-cart-dialog").screenshot({ path: join(output, `${engine}-${language}-${width}-cart-ready.png`) });
-            const sweetName = await offer.locator("strong").innerText();
             await offer.locator("button").click();
             await page.waitForFunction(() => document.querySelector("#menu-cart-dialog-total")?.textContent.trim() === "210 ₺");
             assert.equal(await page.locator(".menu-cart-bump").isVisible(), false, "A drink and dessert need no further extra");
             assert.equal(await checkout.evaluate(button => button === document.activeElement), true, "Adding an extra returns focus to the next step");
             await page.locator(".menu-cart-line").first().locator(".menu-cart-step").last().click();
             await page.waitForFunction(() => document.querySelector("#menu-cart-dialog-total")?.textContent.trim() === "390 ₺");
-            const qr = await verifyQrAndCashier(page, context, language, 390, [coffeeName, sweetName], `${engine}-${language}-${width}-ready`);
+            const counter = await verifyTurkishCounter(page, 390, `${engine}-${language}-${width}-ready`, ["Caffè Latte", names.tr.macaron]);
             await clearCart(page);
             await page.locator('[data-product-id="desserts:cookie"] .full-menu-item-media').click();
             await page.locator("#menu-product-dialog[open]").waitFor();
@@ -316,7 +380,7 @@ try {
             assert.match(await checkout.innerText(), /150 ₺/);
             assert.equal(await page.locator(".menu-cart-bump").isVisible(), false);
             await clearCart(page); await page.close();
-            return { width, language, oneOptionalPhotoExtra: true, emptyStateChecked: true, geometry, coffeeAndDessert: qr,
+            return { width, language, oneOptionalPhotoExtra: true, emptyStateChecked: true, geometry, coffeeAndDessert: counter,
               dessertAndTeaTotal: 150, liveActionTotals: [180, 210, 390, 150] };
           });
           await runCase(`${engine}-${language}-${width}-promo`, context, async () => {
@@ -340,8 +404,11 @@ try {
             await page.locator("#menu-cart-dialog[open]").waitFor();
             await waitLines(page, drink);
             const canonicalRevision = await verifyCanonical(page, drink);
+            assert.equal(await offer.isVisible(), false, "Removing the paired dessert does not re-offer it immediately");
+            const counter = await verifyTurkishCounter(page, 190, `${engine}-${language}-${width}-promo`, [names.tr.lime]);
+            await page.reload({ waitUntil: "domcontentloaded" });
+            await page.locator("#menu-cart-trigger").click();
             await offer.waitFor();
-            const qr = await verifyQrAndCashier(page, context, language, 190, [names[language].lime], `${engine}-${language}-${width}-promo`);
             const feed = await context.newPage();
             await feed.goto(`${origin}/menu-feed.html?view=feed&lang=${language}`, { waitUntil: "domcontentloaded" });
             await feed.locator("#menu-cart-trigger").click();
@@ -358,7 +425,7 @@ try {
             await feed.locator("#menu-cart-trigger").click();
             await feed.locator("#menu-cart-dialog[open]").waitFor();
             await verifyCanonical(feed, paired);
-            const bumpQr = await verifyQrAndCashier(feed, context, language, 220, [names[language].lime, names[language].macaron], `${engine}-${language}-${width}-bump`);
+            const bumpCounter = await verifyTurkishCounter(feed, 220, `${engine}-${language}-${width}-bump`, [names.tr.lime, names.tr.macaron]);
             await feed.getByRole("article", { name: names[language].macaron, exact: true }).locator(".menu-cart-remove").click();
             await feedAdd.waitFor();
             await waitLines(feed, drink);
@@ -373,8 +440,8 @@ try {
             await verifyCanonical(feed, paired);
             await feed.close();
             await clearCart(page); await page.close();
-            return { width, language, removedMacaron: true, retainedDrinkQuantity: 1, canonicalRevision, ...qr,
-              cartBump: { feedAndList: true, duplicateSuppressed: true, concurrentAdd: true, ...bumpQr } };
+            return { width, language, removedMacaron: true, retainedDrinkQuantity: 1, canonicalRevision, counter,
+              cartBump: { feedAndList: true, duplicateSuppressed: true, concurrentAdd: true, ...bumpCounter } };
           });
         } finally { await context.close(); }
       }

@@ -47,6 +47,38 @@ function mockDocument() {
   return { createElement: tag => mockElement(null, tag), createElementNS: mockElement };
 }
 
+test("counter display shows catalog photos, quantities and Turkish without changing the order", async () => {
+  const { renderTicketContent } = await import("../src/order-checkout.js");
+  const ticket = fixtureTicket();
+  const old = globalThis.document;
+  globalThis.document = mockDocument();
+  const children = node => [node, ...node.children.flatMap(children)];
+  try {
+    for (const language of ["ru", "en", "tr"]) {
+      const root = mockElement(null, "section");
+      const result = renderTicketContent(root, ticket, language, { counterDisplay: true });
+      const nodes = children(root);
+      assert.equal(root.lang, "tr");
+      assert.deepEqual(result, quoteOrderTicket(ticket, "tr"));
+      assert.deepEqual(nodes.filter(n => n.className === "order-ticket-photo-quantity").map(n => n.textContent), ["2×", "2×"]);
+      const photos = nodes.filter(n => n.tag === "img");
+      assert.equal(photos.length, 2);
+      for (const photo of photos) {
+        const path = new URL(photo.src).pathname.split("/src/products/").at(-1);
+        assert.ok(readFileSync(new URL("../src/products/" + path, import.meta.url)).length > 0);
+        assert.equal(photo.alt, "");
+      }
+      const lines = nodes.filter(n => n.className === "order-ticket-item-name order-counter-caption");
+      for (const item of result.groups[0].items) assert.ok(lines.some(line => line.textContent.includes(item.name)));
+      assert.ok(nodes.some(n => n.className === "order-counter-bundle" && n.children[0].textContent === "2× Set"));
+      assert.equal(nodes.filter(n => n.className === "order-ticket-line-price").length, 1, "Grouped price is shown once");
+      assert.equal(nodes.filter(n => n.tag === "button").length, 0, "Photos and counts are readable, not interactive");
+      assert.ok(nodes.some(n => n.textContent === "Toplam"));
+      assert.deepEqual(ticket.groups, validateTicketDraft(draft));
+    }
+  } finally { globalThis.document = old; }
+});
+
 test("every drink/dessert/flavor × quantity1/2 retains composition and prices through checkout, edits and removal", async (context) => {
   const { renderTicketContent: renderBuiltTicket } = await import("../order-checkout.js");
   const previousDocument = globalThis.document;

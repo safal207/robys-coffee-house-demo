@@ -1,3 +1,4 @@
+import { HOME_STYLESHEET_FILE, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { webkit, devices } from "playwright";
@@ -86,27 +87,40 @@ async function verifyPage(pathname) {
   // These authored, blocking styles must be loaded by DOMContentLoaded.
   // Use direct DOM inspection: waitForFunction internally compiles a string,
   // which conflicts with the page's enforced Trusted Types policy.
-  const stylesheets = pathname === "index.html" ? ["styles-v2.css", "map-live.css"] : [MENU_STYLESHEET_FILE];
+  const stylesheets = pathname === "index.html" ? ["styles-v2.css", HOME_STYLESHEET_FILE] : [MENU_STYLESHEET_FILE];
   for (const stylesheet of stylesheets) {
     const loaded = await page.locator(`link[rel="stylesheet"][href^="${stylesheet}"]`)
       .evaluate(link => Boolean(link.sheet && link.sheet.cssRules.length));
     assert(loaded, `${pathname}: required stylesheet did not load: ${stylesheet}`);
   }
   if (pathname === "menu.html") {
-    assert.equal(await page.locator('link[rel="stylesheet"]').count(), 1, "menu must load its sole reviewed blocking CSS bundle");
-    assert.equal(await page.locator('link[rel="stylesheet"]').getAttribute("href"), menuStylesUrl,
-      "menu must load the exact revision of all nine ordered source stylesheets");
+    const stylesheetHrefs = () => page.locator('link[rel="stylesheet"]').evaluateAll(
+      links => links.map(link => link.getAttribute("href"))
+    );
+    assert.deepEqual(await stylesheetHrefs(), [menuStylesUrl], "the menu must load only the reviewed bundle");
+    const almondTart = page.locator('.full-menu-item[data-product-id="desserts:almond-tart"]');
+    await almondTart.scrollIntoViewIfNeeded();
+    assert.equal(await almondTart.locator(".full-menu-item-media").isVisible(), true, "the regular tart photo must remain");
+    assert.equal(await page.locator(".dessert-story-open, #dessert-story-modal").count(), 0, "the story is not available in the release");
+    assert.deepEqual(await stylesheetHrefs(), [menuStylesUrl], "visibility of the tart must not load experimental CSS");
     const delivered = await page.request.get(new URL(menuStylesUrl, localUrl).href);
     assert.equal(delivered.status(), 200, "menu stylesheet response must succeed");
     assert.deepEqual(await delivered.body(), menuStylesInputs.bundleBytes, "WebKit must receive the byte-identical reviewed menu cascade");
   }
 
   if (pathname === "index.html") {
+    const home = verifyHomeStylesBundle();
+    const delivered = await page.request.get(new URL(home.href, localUrl).href);
+    assert.equal(delivered.status(), 200, "home stylesheet response must succeed");
+    assert.deepEqual(await delivered.body(), home.bytes, "WebKit must receive the unchanged home cascade");
     await page.locator(".hero-actions [data-smart-choice-entry]").waitFor({ state: "attached" });
     const heroPrimary = page.locator(".hero-actions .button-primary");
     assert.equal(await heroPrimary.count(), 1, "enhanced hero must have exactly one primary CTA");
-    assert.equal(await heroPrimary.getAttribute("href"), "smart-choice/", "enhanced hero primary CTA must route to Smart Choice");
-    assert.equal(await heroPrimary.getAttribute("target"), null, "Smart Choice must stay in the current customer journey");
+    assert.equal(await heroPrimary.getAttribute("href"), "menu.html", "enhanced hero primary CTA must open the digital menu");
+    assert.equal(await heroPrimary.getAttribute("target"), null, "the digital menu must stay in the current customer journey");
+    const smartChoiceSecondary = page.locator(".hero-actions .button-ghost[data-smart-choice-entry]");
+    assert.equal(await smartChoiceSecondary.count(), 1, "Smart Choice must remain available as an optional secondary action");
+    assert.equal(await smartChoiceSecondary.getAttribute("href"), "smart-choice/", "optional Smart Choice route must remain functional");
     const pairing = page.locator('.hero-actions a[href="menu.html#pairing-offers"]');
     assert.equal(await pairing.count(), 1, "enhancement must retain the direct pairing CTA");
     assert.equal(await pairing.getAttribute("target"), null, "pairing CTA must stay in the current customer journey");
@@ -179,7 +193,7 @@ try {
     "utf8"
   );
 
-  console.log("✅ iOS WebKit route gate passed: styled hero offers Smart Choice and direct pairings; every named route CTA opens a non-blank Google Maps driving route.");
+  console.log("✅ iOS WebKit route gate passed: styled hero prioritizes the menu and retains optional Smart Choice and direct pairings; every named route CTA opens a non-blank Google Maps driving route.");
 } finally {
   await context.tracing.stop({ path: `${evidenceDir}/ios-route-trace.zip` });
   await context.close();

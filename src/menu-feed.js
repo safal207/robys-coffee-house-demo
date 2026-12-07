@@ -1,5 +1,4 @@
 import { menuCategories, menuCopy } from "./menu-catalog.js?v=3132b4dc1273";
-import "./src/menu-feedback-entry.js";
 import { feedProducts, filterFeed, quoteFeedOrder } from "./src/menu-feed-model.js";
 import { createFeedEngagement } from "./src/menu-feed-engagement.js";
 import { parseFeedEntry, feedShareUrl, selectActiveFeedIndex, visibleFeedCardBounds } from "./src/menu-feed-navigation.js";
@@ -7,44 +6,43 @@ import { createFeedOrder } from "./src/menu-feed-order.js";
 import { initFeedCollections } from "./src/menu-feed-collections.js";
 import { createLazyFeedViewer } from "./src/menu-feed-viewer-entry.js";
 import { formatFeedItemCount } from "./src/menu-feed-copy.js";
-import { initTasteWave } from "./src/menu-taste-wave.js";
 
 const copy = {
   tr: { title: "Gözünle seç.\nTadını çıkar.", lead: "Bir kahve, bir tatlı, belki de ikisi. Beğendiklerini kaydet, hazır olunca siparişine ekle.",
     classic: "Klasik menü", allMenu: "Tüm menüyü liste olarak gör ↗", feedTitle: "Fotoğraflı menü", skip: "Menüye geç",
-    hint: "Seç, QR'ı kasaya göster, kafede öde.", guide: "Beğen.\nSonra karar ver.", search: "Kahve, tatlı…",
+    hint: "Seç, siparişini kasiyere göster, kafede öde.", guide: "Beğen.\nSonra karar ver.", search: "Kahve, tatlı…",
     gridView: "Fotoğraf", listView: "Liste", photoView: "Akış", reels: "Reels", views: "Görüntülenme", viewsDevice: "Bu cihazda", like: "Beğen", liked: "Beğendin", unlike: "Beğeniyi kaldır", likedFilter: "Beğendiklerim", seen: "Sen gördün", seenSummary: "Gördüklerin", personal: "Beğeniler ve görülenler bu cihazda saklanır.", memoryOnly: "Beğeniler ve görülenler yalnızca bu sayfa açıkken saklanır.", likedEmpty: "Burada henüz beğendiğin bir ürün yok. Kalbe dokunarak kaydet.",
     discover: "Ara", discoverTitle: "Ne istersin?", discoverDone: "Akışa dön", swipeHint: "Menüyü keşfetmek için kaydır", previous: "Önceki ürün",
     share: "Paylaş", shareTitle: "Bu seçimi paylaş", shareLink: "Ürün bağlantısı", copyLink: "Bağlantıyı kopyala", copyHelp: "Bu bağlantıyı kopyalayıp paylaşabilirsin.", copied: "Bağlantı kopyalandı", saved: "Beğendiklerine kaydedildi",
     searchLabel: "Menüde ara", clear: "Aramayı temizle", empty: "Aradığın burada yok.", reset: "Tümünü göster",
     more: "Daha fazla göster", end: "Menünün sonuna geldin. Seçim senin.", order: "Siparişim", total: "Toplam",
-    draft: "Bu bir sipariş taslağıdır; kafeye otomatik gönderilmez. Ödeme kasada yapılır.", checkout: "Kasa için QR oluştur",
+    draft: "Bu bir sipariş taslağıdır; kafeye otomatik gönderilmez. Ödeme kasada yapılır.", checkout: "Siparişi kasiyere göster",
     continue: "Keşfetmeye devam et", close: "Kapat", all: "Tümü", add: "+ Siparişe ekle", added: "Siparişine eklendi",
     details: "İçerik, kalori ve vitaminler", inOrder: "siparişinde", flavor: "Lezzet seç", choose: "Bir lezzet seçin", next: "Sonraki ürüne geç",
     loading: "Sipariş okunuyor…", error: "İşlem tamamlanamadı. Tekrar dene; seçimini kontrol et.", limit: "Bu üründen en fazla 99 adet ekleyebilirsin.",
     cartEmpty: "Henüz bir seçim eklemedin.", remove: "Kaldır", decrease: "Adedi azalt", increase: "Adedi artır", updated: "Sipariş güncellendi", retry: "Sayfayı yenile" },
   en: { title: "Find your taste.\nOne photo at a time.", lead: "A coffee, a dessert, or a little of both. Save what you like, then add it when you're ready.",
     classic: "Classic menu", allMenu: "See the menu as a list ↗", feedTitle: "Menu in photos", skip: "Skip to menu",
-    hint: "Choose, show your QR at the counter, pay at the café.", guide: "Like it.\nCome back to it.", search: "Coffee, dessert…",
+    hint: "Choose, show your order at the counter, pay at the café.", guide: "Like it.\nCome back to it.", search: "Coffee, dessert…",
     gridView: "Photos", listView: "List", photoView: "Feed", reels: "Reels", views: "Views", viewsDevice: "On this device", like: "Like", liked: "Liked", unlike: "Unlike", likedFilter: "Liked", seen: "Viewed by you", seenSummary: "Viewed by you", personal: "Likes and viewed items are saved on this device.", memoryOnly: "Likes and viewed items are saved on this page only.", likedEmpty: "No liked items here yet. Tap a heart to save a favorite.",
     discover: "Search", discoverTitle: "What sounds good?", discoverDone: "Back to the feed", swipeHint: "Scroll to explore the menu", previous: "Previous item",
     share: "Share", shareTitle: "Share this choice", shareLink: "Item link", copyLink: "Copy link", copyHelp: "Copy this link to share the item.", copied: "Link copied", saved: "Saved to your liked items",
     searchLabel: "Search the menu", clear: "Clear search", empty: "Nothing matches this search.", reset: "Show everything",
     more: "Show more", end: "You've reached the end. The choice is yours.", order: "My order", total: "Total",
-    draft: "This is an order draft; it is not sent to the café automatically. Pay at the counter.", checkout: "Get QR for the counter",
+    draft: "This is an order draft; it is not sent to the café automatically. Pay at the counter.", checkout: "Show order at the counter",
     continue: "Keep exploring", close: "Close", all: "All", add: "+ Add to order", added: "Added to your order",
     details: "Details and options", inOrder: "in your order", flavor: "Choose a flavor", choose: "Select a flavor", next: "Next item",
     loading: "Reading your order…", error: "Could not complete this action. Try again and check your order.", limit: "You can add up to 99 of this item.",
     cartEmpty: "You haven't added anything yet.", remove: "Remove", decrease: "Decrease quantity", increase: "Increase quantity", updated: "Order updated", retry: "Reload the page" },
   ru: { title: "Выбирай глазами.\nНаслаждайся вкусом.", lead: "Кофе, десерт, а может, всё вместе. Сохраняй понравившееся и добавляй в заказ, когда решишь.",
     classic: "Меню списком", allMenu: "Открыть всё меню списком ↗", feedTitle: "Меню по фото", skip: "Перейти к меню",
-    hint: "Выбери, покажи QR на кассе и оплати в кафе.", guide: "Нравится?\nСохрани на потом.", search: "Кофе, десерт…",
+    hint: "Выбери, покажи заказ на кассе и оплати в кафе.", guide: "Нравится?\nСохрани на потом.", search: "Кофе, десерт…",
     gridView: "Фото", listView: "Список", photoView: "Лента", reels: "Reels", views: "Просмотры", viewsDevice: "На этом устройстве", like: "Нравится", liked: "Тебе нравится", unlike: "Убрать лайк", likedFilter: "Понравилось", seen: "Ты посмотрел", seenSummary: "Просмотрено тобой", personal: "Лайки и просмотренное сохраняются на этом устройстве.", memoryOnly: "Лайки и просмотренное сохраняются только до закрытия страницы.", likedEmpty: "Здесь пока нет понравившихся позиций. Нажми на сердечко, чтобы сохранить.",
     discover: "Поиск", discoverTitle: "Чего хочется?", discoverDone: "Вернуться в ленту", swipeHint: "Листай и выбирай из меню", previous: "Предыдущая позиция",
     share: "Поделиться", shareTitle: "Поделиться выбором", shareLink: "Ссылка на позицию", copyLink: "Скопировать ссылку", copyHelp: "Скопируй эту ссылку и отправь её другу.", copied: "Ссылка скопирована", saved: "Сохранено в понравившемся",
     searchLabel: "Поиск по меню", clear: "Очистить поиск", empty: "По этому запросу ничего не нашлось.", reset: "Показать всё",
     more: "Показать ещё", end: "Ты долистал меню. Выбор за тобой.", order: "Мой заказ", total: "Итого",
-    draft: "Это черновик: заказ не отправляется в кафе автоматически. Оплата — на кассе.", checkout: "Получить QR для кассы",
+    draft: "Это черновик: заказ не отправляется в кафе автоматически. Оплата — на кассе.", checkout: "Показать заказ на кассе",
     continue: "Выбрать ещё", close: "Закрыть", all: "Все", add: "+ В заказ", added: "Добавлено в заказ",
     details: "Состав, ккал и витамины", inOrder: "в заказе", flavor: "Выбери вкус", choose: "Выберите вкус", next: "Следующая позиция",
     loading: "Проверяем заказ…", error: "Не удалось завершить действие. Попробуй ещё раз и проверь заказ.", limit: "Можно добавить не больше 99 штук этого товара.",
@@ -118,11 +116,12 @@ if (!entry.productId) searchInput.value = Array.from((new URL(location.href).sea
 const initialLead = productIndex.get(entry.productId) ?? filterFeed(products, entry.category, searchInput.value)[0];
 if (initialLead) {
   const hint = document.createElement("link");
-  if ("imageSrcset" in hint) {
+  if ("imageSrcset" in hint && !document.querySelector("link[data-menu-feed-lead]")) {
     hint.rel = "preload"; hint.as = "image"; hint.fetchPriority = "high";
     hint.imageSizes = "(max-width: 460px) 100vw, 460px";
     const compact = initialLead.image.replace("/products/", "/products/quick-v1/").replace(/\.webp$/, "-512.webp");
     hint.imageSrcset = `${compact} 512w, ${initialLead.image} 1024w`;
+    hint.dataset.menuFeedLead = "";
     hint.href = initialLead.image; document.head.append(hint);
   }
 }
@@ -444,7 +443,10 @@ function renderCard(product, index) {
 }
 
 function appendPage() {
-  const end = Math.min(rendered + 8, filtered.length), cards = [];
+  // Four photo cards cover first sight; the rest stream in pages of eight.
+  // Avoid constructing off-screen social buttons before the first image paints.
+  const pageSize = rendered === 0 ? 4 : 8;
+  const end = Math.min(rendered + pageSize, filtered.length), cards = [];
   const fragment = document.createDocumentFragment();
   for (; rendered < end; rendered++) {
     const card = renderCard(filtered[rendered], rendered); fragment.append(card); cards.push(card);
@@ -487,6 +489,8 @@ function applyLanguage() {
   renderCategories(); updateFeedLayout(); renderFeed(); order.refreshLanguage(); collections.refresh();
   $("#feed-reels-open").setAttribute("aria-label", `${text().reels} · ${text().feedTitle}`);
   viewer?.renderStories(); viewer?.refresh(); tasteWave?.refresh();
+  const waveLabel = document.querySelector('#taste-wave-open [data-wave-copy="entry"]');
+  if (waveLabel) waveLabel.textContent = ({ tr: "Lezzet dalgası", en: "Taste wave", ru: "Волна вкуса" })[language];
   scheduleLayout();
 }
 
@@ -615,12 +619,36 @@ window.addEventListener("storage", event => {
   if (event.key === null || event.key.startsWith("robys-menu-order")) void refreshOrder();
   if (event.key === null || event.key.startsWith("robys-feed-")) syncEngagement(event.key);
 });
-const tasteWave = initTasteWave({ productIndex, getLanguage: () => language, localized, formatPrice: money,
-  addProduct: (product, trigger) => addProduct(product, undefined, trigger),
-  openProduct: (id, trigger) => order.openProduct(id, trigger),
-  onOpen: () => { order.cancelPending(); stopViews(); },
-  onClose: () => { scheduleActiveCard(); viewCandidates.forEach(scheduleView); }
-});
+// The taste chooser is optional: its catalog decorations and event wiring
+// should not compete with the first visible feed photograph.
+let tasteWave;
+const tasteWaveTrigger = $("#taste-wave-open");
+let tasteWaveLoading = false;
+async function openTasteWaveOnDemand() {
+  if (tasteWaveLoading || tasteWave) return;
+  tasteWaveLoading = true;
+  tasteWaveTrigger.disabled = true;
+  tasteWaveTrigger.setAttribute("aria-busy", "true");
+  try {
+    const { initTasteWave } = await import("./src/menu-taste-wave.js?v=548993e880be");
+    tasteWave = initTasteWave({ productIndex, getLanguage: () => language, localized, formatPrice: money,
+      addProduct: (product, trigger) => addProduct(product, undefined, trigger),
+      openProduct: (id, trigger) => order.openProduct(id, trigger),
+      onOpen: () => { order.cancelPending(); stopViews(); },
+      onClose: () => { scheduleActiveCard(); viewCandidates.forEach(scheduleView); }
+    });
+    tasteWaveTrigger.removeEventListener("click", openTasteWaveOnDemand);
+  } catch {
+    // The next tap retries the import; the current menu and ordering remain usable.
+    say(text().error);
+  } finally {
+    tasteWaveLoading = false;
+    tasteWaveTrigger.disabled = false;
+    tasteWaveTrigger.removeAttribute("aria-busy");
+  }
+  if (tasteWave && tasteWaveTrigger.isConnected) tasteWaveTrigger.click();
+}
+tasteWaveTrigger.addEventListener("click", openTasteWaveOnDemand);
 $("#feed-cart-preview").addEventListener("error", event => {
   const preview = event.currentTarget, product = productIndex.get(preview.dataset.previewId);
   if (product && !preview.dataset.fallback) { preview.dataset.fallback = "true"; preview.src = product.image; }

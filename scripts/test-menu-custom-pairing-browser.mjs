@@ -8,9 +8,9 @@ const sweetIds = [
   "desserts:tiramisu", "desserts:brownie", "desserts:cookie", "desserts:macaron", "food:nutella-croissant"
 ];
 const copy = {
-  tr: { legend: "İçeceğinin yanına tatlı", drinkOnly: "Sadece içecek", addPair: "Çifti siparişe ekle", quantity: "Çift adedi" },
-  en: { legend: "Sweet with your drink", drinkOnly: "Just the drink", addPair: "Add pair to order", quantity: "Number of pairs" },
-  ru: { legend: "Сладкое к напитку", drinkOnly: "Только напиток", addPair: "Добавить пару в заказ", quantity: "Количество пар" }
+  tr: { legend: "Kahve molana tatlı", drinkOnly: "Sadece içecek", addPair: "Çifti siparişe ekle", quantity: "Çift adedi" },
+  en: { legend: "A sweet break", drinkOnly: "Just the drink", addPair: "Add pair to order", quantity: "Number of pairs" },
+  ru: { legend: "Сладкое к паузе", drinkOnly: "Только напиток", addPair: "Добавить пару в заказ", quantity: "Количество пар" }
 };
 const confirmationCopy = {
   tr: { title: "Siparişine eklendi", checkout: "Kasada ödemeye geç", more: "Menüye dön" },
@@ -151,6 +151,11 @@ async function choose(page, id) {
 
 async function assertPreview(page, drink, sweet, language) {
   const preview = page.locator("#menu-pairing-preview");
+  const expand = page.locator(".menu-pairing-expand");
+  if ((await expand.getAttribute("aria-expanded")) === "false") {
+    assert.equal(await preview.isHidden(), true, "The compact choice does not repeat the large preview");
+    await expand.click();
+  }
   await preview.waitFor({ state: "visible" });
   assert.equal(await page.locator("#menu-product-title").textContent(), `${drink.item.name[language]} + ${sweet.item.name[language]}`, "main title describes the complete selected pair");
   const quantity = Number(await page.locator("#menu-product-quantity").textContent());
@@ -183,7 +188,7 @@ async function geometry(page, label) {
     };
     const images = [...dialog.querySelectorAll("#menu-pairing-preview img")].map((node) => ({ ...rect(node), loaded: node.naturalWidth > 0 }));
     const clippedText = [];
-    for (const node of dialog.querySelectorAll("h2, #menu-product-price, #menu-pairing-preview h3, #menu-pairing-preview figcaption, .menu-pairing-preview-total, .menu-pairing-summary, #menu-add-to-cart")) {
+    for (const node of dialog.querySelectorAll("h2, #menu-product-price, #menu-pairing-preview h3, #menu-pairing-preview figcaption, .menu-pairing-preview-total, #menu-add-to-cart")) {
       const content = node.closest(".menu-product-content, .menu-product-actions").getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(node);
@@ -212,7 +217,7 @@ async function geometry(page, label) {
   // Scrollable dialogs must expose each caption/amount, including enlarged text;
   // a sticky purchase action cannot count as success when it paints over them.
   const reachability = [];
-  const readable = page.locator("#menu-product-price, #menu-product-dialog #menu-pairing-preview figcaption, #menu-product-dialog .menu-pairing-preview-total, #menu-product-dialog .menu-pairing-summary, #menu-quantity-label, #menu-product-dialog .menu-quantity-stepper");
+  const readable = page.locator("#menu-product-price, #menu-product-dialog #menu-pairing-preview figcaption, #menu-product-dialog .menu-pairing-preview-total, #menu-product-dialog .menu-quantity-stepper");
   for (let index = 0; index < await readable.count(); index++) {
     const node = readable.nth(index);
     await node.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest" }));
@@ -320,7 +325,9 @@ export async function verifyMenuCustomPairing(context, base, check) {
       assert.equal(money(await page.locator("#menu-product-price").textContent()), drink.item.price);
       assert.equal(imageMatches(await page.locator("#menu-product-image").getAttribute("src"), drink), true);
       const firstSweetPhoto = await page.locator(".menu-pairing-option").nth(1).locator("img").first().getAttribute("src");
-      assert.equal(imageMatches(firstSweetPhoto, drink), true, "changing drinks refreshes the choice photos");
+      assert.equal(imageMatches(firstSweetPhoto, dessert), true, "the first dessert option uses the actual dessert photo");
+      const compact = await page.locator(".menu-pairing-option:not([hidden]) input").evaluateAll(nodes => nodes.map(node => node.value));
+      assert.deepEqual(compact, ["", dessert.id, "desserts:cookie"], "Only drink-only and two priced choices are shown initially");
       eligible.push(drink.id);
       await close(page, trigger);
     }
@@ -339,7 +346,8 @@ export async function verifyMenuCustomPairing(context, base, check) {
       assert.equal(await option.locator(".menu-pairing-name").textContent(), sweet.item.name.ru);
       assert.equal(money(await option.locator(".menu-pairing-price").textContent()), espresso.item.price + sweet.item.price);
       const photos = await option.locator("img").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("src")));
-      assert.deepEqual(photos.map((source, index) => imageMatches(source, [espresso, sweet][index])), [true, true]);
+      assert.equal(photos.length, 1, "The compact choice shows one available dessert photo");
+      assert.equal(imageMatches(photos[0], sweet), true);
       choices.push(await assertPreview(page, espresso, sweet, "ru"));
     }
     await choose(page, "");
@@ -397,8 +405,8 @@ export async function verifyMenuCustomPairing(context, base, check) {
       assert.equal(await addedProductTrigger.evaluate(node => document.activeElement === node), true,
         "Escape from confirmation returns focus to the drink");
       const trigger = await open(page, espresso);
-      assert.equal(await page.locator(`input[name="menu-dessert"][value="${dessert.id}"]`).isChecked(), true, "reopening restores the chosen dessert in both dialog modes");
-      assert.equal(await page.locator("#menu-product-quantity").textContent(), "2", "reopening restores quantity and clearly offers another selection");
+      assert.equal(await page.locator('input[name="menu-dessert"][value=""]').isChecked(), true, "A fresh selection never carries over a paid add-on");
+      assert.equal(await page.locator("#menu-product-quantity").textContent(), "1", "A fresh selection starts at one, without changing the existing pair");
       await close(page, trigger, true);
       assert.deepEqual(entries(await cart(page)), entries(draft), "Escape cancels the new draft without altering committed lines");
       return { language, fallback, draft, pairQuantity: 2 };
@@ -563,7 +571,7 @@ export async function verifyMenuCustomPairing(context, base, check) {
     return { remainingPairCapacity: 0, drinkOnlyStillAvailable: true, draft };
   });
 
-  await run("CUSTOM-PAIRING-FALLBACK-FOCUS-001", "fallback Tab cycles the checked radio, disclosure and close when order controls are disabled", async (page) => {
+  await run("CUSTOM-PAIRING-FALLBACK-FOCUS-001", "fallback Tab includes nutrition and wraps inside the dialog when order controls are disabled", async (page) => {
     // Reproduce the slow-frame ordering that formerly let the reopened-dialog
     // test send Escape to its outside opener before fallback focus was ready.
     await page.addInitScript(() => {
@@ -581,20 +589,25 @@ export async function verifyMenuCustomPairing(context, base, check) {
     const checked = page.locator('input[name="menu-dessert"][value=""]');
     const dismiss = page.locator('#menu-product-dialog [data-menu-dialog-close="product"]');
     const disclosure = page.locator(".menu-pairing-expand");
+    const nutrition = page.locator("#menu-product-nutrition details > summary");
     await checked.focus();
     await page.keyboard.press("Tab");
     assert.equal(await disclosure.evaluate(node => document.activeElement === node), true, "Tab reaches the dessert disclosure");
     await page.keyboard.press("Tab");
-    assert.equal(await dismiss.evaluate((node) => document.activeElement === node), true, "Tab from the final control wraps to close");
+    assert.equal(await nutrition.evaluate(node => document.activeElement === node), true, "Nutrition remains in the tab order");
+    await page.keyboard.press("Tab");
+    assert.equal(await dismiss.evaluate(node => document.activeElement === node), true, "Tab from nutrition wraps to close");
     await page.keyboard.press("Shift+Tab");
-    assert.equal(await disclosure.evaluate(node => document.activeElement === node), true, "reverse Tab wraps to disclosure");
+    assert.equal(await nutrition.evaluate(node => document.activeElement === node), true, "Reverse Tab wraps to nutrition");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await disclosure.evaluate(node => document.activeElement === node), true, "Reverse Tab goes from nutrition to the dessert disclosure");
     await page.keyboard.press("Shift+Tab");
     assert.equal(await checked.evaluate((node) => document.activeElement === node), true, "reverse Tab wraps to the checked radio rather than an unchecked option");
     await close(page, trigger, true);
     const reopened = await open(page, espresso);
     await close(page, reopened, true);
     assert.deepEqual(entries(await cart(page)), entries(seed));
-    return { fallback: true, drinkCapacity: 0, actualTabStops: ["close", "checked drink-only radio", "dessert disclosure"], delayedFocusFrameMs: 100, reopenedEscapeCloses: true };
+    return { fallback: true, drinkCapacity: 0, actualTabStops: ["close", "checked drink-only radio", "dessert disclosure", "nutrition disclosure"], delayedFocusFrameMs: 100, reopenedEscapeCloses: true };
   });
 
   await run("CUSTOM-PAIRING-GEOMETRY-001", "representative long names fit320/390/768/1440 at100/200% text", async (page) => {
@@ -609,6 +622,7 @@ export async function verifyMenuCustomPairing(context, base, check) {
     await page.screenshot({ path: defaultScreenshot });
     const screenshots = [{ path: defaultScreenshot, width: 320, textScale: 100, selection: "drink-only" }];
     await choose(page, dessert.id);
+    await assertPreview(page, drink, dessert, "ru");
     const states = [];
     for (const width of [320, 390, 768, 1440]) for (const fontSize of [16, 32]) {
       await page.setViewportSize({ width, height: 844 });

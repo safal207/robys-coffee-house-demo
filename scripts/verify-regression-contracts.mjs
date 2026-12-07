@@ -1,3 +1,4 @@
+import { HOME_STYLE_INPUTS, verifyHomeStylesBundle } from "./home-styles-bundle.mjs";
 import "./verify-critical-user-journeys.mjs";
 import "./verify-p1-interface-contracts.mjs";
 import "./verify-seo-content-deploy.mjs";
@@ -6,6 +7,8 @@ import "./verify-performance-contract.mjs";
 import "./verify-live-contract.mjs";
 import "./verify-security-contracts.mjs";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { transformSync } from "esbuild";
 
 const html = readFileSync("index.html", "utf8");
 const mapCss = readFileSync("map-live.css", "utf8");
@@ -15,6 +18,12 @@ const brandCss = readFileSync("brand-photo-logo.css", "utf8");
 const featuredRuntime = readFileSync("featured-gallery.js", "utf8");
 const featuredSource = readFileSync("src/featured-gallery.ts", "utf8");
 const qaRuntime = readFileSync("qa.js", "utf8");
+const qaSource = readFileSync("src/qa.js", "utf8");
+const qaEnhancements = readFileSync("qa-enhancements.js", "utf8");
+const qaEnhancementsRevision = createHash("sha256").update(qaEnhancements).digest("hex").slice(0, 12);
+const compiledQa = transformSync(qaSource.replace(
+  /(import\("\.\/qa-enhancements\.js)(?:\?v=[^"]*)?("\))/, `$1?v=${qaEnhancementsRevision}$2`),
+  { minify: true, charset: "utf8", target: "es2020", legalComments: "none" }).code;
 const bootstrapRuntime = readFileSync("bootstrap-v2.js", "utf8");
 const serviceWorker = readFileSync("sw-core-v64.js", "utf8");
 const dashboard = JSON.parse(readFileSync("qa/regression-dashboard.json", "utf8"));
@@ -73,7 +82,7 @@ assert(/^https:\/\/(?:www\.|maps\.)?google\.[^/]+\/maps/i.test(mapSrc), "MAP-001
 assert(/[?&]output=embed(?:&|$)/i.test(mapSrc), "MAP-001", "Compatibility iframe URL must include output=embed");
 const mapLink = Array.from(html.matchAll(/<a\b[^>]*>/gi), (match) => match[0]).find((tag) => /\bclass=["'][^"']*\bmap-live-link\b[^"']*["']/i.test(tag)) ?? "";
 assert(Boolean(mapLink), "MAP-001", "Static map must expose one .map-live-link anchor");
-assert(/href=["']https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=Roby%27s\+Coffee\+House\+Gazipasa&travelmode=driving["']/i.test(mapLink), "MAP-001", "Static map link must target Roby's Coffee House Gazipaşa");
+assert(/href=["']https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=Roby%27s\+Coffee\+House\+Gazipasa&destination_place_id=ChIJpdkfSnH13BQRAEJUSGpYxNg&travelmode=driving["']/i.test(mapLink), "MAP-001", "Static map link must target Roby's Coffee House Gazipaşa");
 assert(/target=["']_blank["']/i.test(mapLink) && /rel=["'][^"']*noopener[^"']*noreferrer[^"']*["']/i.test(mapLink), "MAP-001", "Static map link must open safely");
 const frameRule = cssRules(mapCss, ".map-live-frame", "MAP-001")[0];
 const linkRule = cssRules(mapCss, ".map-live-link", "MAP-001")[0];
@@ -94,12 +103,14 @@ for (const attribute of ["muted", "loop", "playsinline"]) {
   assert(new RegExp(`\\b${attribute}(?:\\s|>|=)`, "i").test(heroVideo), "VIDEO-001", `Hero video must keep the ${attribute} attribute`);
 }
 assert(!/\bautoplay(?:\s|>|=)/i.test(heroVideo) && /preload="none"/.test(heroVideo), "VIDEO-001", "Hero decoder must wait for the playback scheduler");
-assert(qaRuntime.includes("video.autoplay = true") && qaRuntime.includes("scheduleHeroPlayback"), "VIDEO-001", "Scheduled hero autoplay must remain available");
+assert(qaRuntime === compiledQa, "VIDEO-001", "Shipped QA runtime must equal compiled, versioned source");
+assert(qaSource.includes("video.autoplay = true") && qaSource.includes("scheduleHeroPlayback")
+  && qaRuntime.includes("scheduleHeroPlayback"), "VIDEO-001", "Scheduled hero autoplay must remain available");
 const heroSource = heroVideo.match(/<source\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i)?.[1] ?? "";
 assert(/^src\/[\w./-]+\.mp4(?:\?[^"']*)?$/i.test(heroSource), "VIDEO-001", "Hero video must use a local MP4 source");
-assert(/\bvideo\.play\s*\(/.test(qaRuntime), "VIDEO-001", "Hero runtime must explicitly call video.play()");
+assert(/\bvideo\.play\s*\(/.test(qaSource), "VIDEO-001", "Hero runtime must explicitly call video.play()");
 for (const eventName of ["canplay", "visibilitychange", "pointerdown", "pause"]) {
-  assert(qaRuntime.includes(`"${eventName}"`), "VIDEO-001", `Hero playback recovery must handle ${eventName}`);
+  assert(qaSource.includes(`"${eventName}"`), "VIDEO-001", `Hero playback recovery must handle ${eventName}`);
 }
 assert(qaRuntime.includes("HERO_BALANCE_STYLES"), "VIDEO-001", "Hero runtime must load the visual-balance stylesheet");
 dashboardContract("VIDEO-001", 5);
@@ -131,7 +142,7 @@ assert(new Set(sourceImages).size === sourceImages.length, "FEATURED-001", "Type
 assert(staticCards.length === expectedOrder.length, "FEATURED-001", `Static fallback must expose exactly ${expectedOrder.length} poster cards, found ${staticCards.length}`);
 assert(!html.includes("featured-card--overview"), "FEATURED-001", "Cafe overview must not return to the product feed");
 assert(html.includes('src="featured-gallery.js?v='), "FEATURED-001", "Typed gallery runtime is not loaded");
-assert(html.includes('href="featured-gallery.css?v='), "FEATURED-001", "Typed gallery stylesheet is not loaded");
+assert(HOME_STYLE_INPUTS.includes("featured-gallery.css") && html.includes('href="' + verifyHomeStylesBundle().href + '"'), "FEATURED-001", "Typed gallery stylesheet is not loaded");
 assert(!html.includes('src="featured-strip.js'), "FEATURED-001", "Legacy featured-strip runtime must stay disconnected");
 assert(featuredCss.includes("grid-template-columns:minmax(0,1fr)!important"), "FEATURED-001", "Mobile feed must use one stable column");
 assert(featuredCss.includes("aspect-ratio:1/1"), "FEATURED-001", "Poster frames must preserve a calm square canvas");
@@ -143,13 +154,13 @@ const dockOverrideRule = cssRules(mobileDockScope, "html body.featured-gallery-a
 assert(dockOverrideRule.includes("transform:none!important"), "FEATURED-001", "Gallery-active dock override must cancel the legacy translation inside max-width:680px");
 assert(dockOverrideRule.includes("opacity:1!important"), "FEATURED-001", "Gallery-active dock override must keep visit actions visible inside max-width:680px");
 assert(dockOverrideRule.includes("pointer-events:auto!important"), "FEATURED-001", "Gallery-active dock override must keep visit actions clickable inside max-width:680px");
-const htmlCssRevision = html.match(/brand-photo-logo\.css\?v=([^"']+)/)?.[1] ?? "";
 const serviceWorkerCssRevision = serviceWorker.match(/brand-photo-logo\.css\?v=([^"']+)/)?.[1] ?? "";
-assert(Boolean(htmlCssRevision), "FEATURED-001", "Home must statically link a revisioned shared UX stylesheet");
-assert(htmlCssRevision === EXPECTED_UX_CSS_REVISION, "FEATURED-001", `Home must pin the reviewed UX stylesheet revision ${EXPECTED_UX_CSS_REVISION}, found ${htmlCssRevision || "missing"}`);
+assert(HOME_STYLE_INPUTS.includes("brand-photo-logo.css") && html.includes(verifyHomeStylesBundle().href),
+  "FEATURED-001", "Home must statically deliver the complete reviewed shared UX stylesheet in its revisioned bundle");
+assert(brandCss.includes(`robys-compact-master-v1.svg?v=${EXPECTED_UX_CSS_REVISION}`),
+  "FEATURED-001", "Bundled home UX styles must retain the approved compact brand asset revision");
 assert(serviceWorkerCssRevision === EXPECTED_UX_CSS_REVISION, "FEATURED-001", `Service Worker must precache the reviewed UX stylesheet revision ${EXPECTED_UX_CSS_REVISION}, found ${serviceWorkerCssRevision || "missing"}`);
-assert(htmlCssRevision === serviceWorkerCssRevision, "FEATURED-001", `Shared UX stylesheet revision mismatch: html=${htmlCssRevision || "missing"}, service-worker=${serviceWorkerCssRevision || "missing"}`);
-assert(!/brand-photo-logo\.css\?v=/.test(bootstrapRuntime), "FEATURED-001", "Bootstrap must not duplicate the statically linked identity stylesheet");
+assert(!/(?:brand-photo-logo|home-runtime)\.css\?v=/.test(bootstrapRuntime), "FEATURED-001", "Bootstrap must not duplicate the statically linked identity stylesheet");
 const exactRevisionMatch = serviceWorker.match(/const\s+requiresExactRevision\s*=\s*(?<predicate>[\s\S]*?);\s*if\s*\(\s*requiresExactRevision\s*\)/u);
 const exactRevisionPredicate = stripJavaScriptComments(exactRevisionMatch?.groups?.predicate ?? "");
 assert(Boolean(exactRevisionPredicate), "FEATURED-001", "Service Worker must define the requiresExactRevision predicate before its guarded cache branch");

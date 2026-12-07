@@ -13,6 +13,7 @@
         "scripts/build*.mjs",
         "scripts/menu-runtime-source.mjs",
         "scripts/menu-styles-bundle.mjs",
+        "scripts/home-styles-bundle.mjs",
         "scripts/test-menu-runtime-contract.mjs",
         "scripts/test-menu-styles-bundle.mjs"
       ],
@@ -57,7 +58,9 @@
         "hero-balance.css",
         "final-qa*.css",
         "coffee-paths.css",
-        "seasonal.css"
+        "seasonal.css",
+        "scripts/test-brand-wordmark.mjs",
+        "scripts/verify-brand-identity-assets.mjs"
       ],
       "dependsOn": [
         "build"
@@ -69,8 +72,10 @@
       "paths": [
         ".github/workflows/order-reliability.yml",
         "scripts/test-home-navigation-browser.mjs",
+        "scripts/test-home-navigation-cache.mjs",
         "scripts/test-test-design-fixes-browser.mjs",
         "index.html",
+        "home-runtime.css",
         "src/app.ts",
         "app.js",
         "src/bootstrap-v2.js",
@@ -78,12 +83,16 @@
         "src/conversion.js",
         "conversion.js",
         "takeaway-entry.js",
+        "scripts/test-takeaway-entry.mjs",
         "morning-entry-v2.js",
         "day-night-entry.js",
         "src/amenities.ts",
         "src/seasonal-theme.ts",
         "seasonal-theme.js",
-        "src/.parts/**"
+        "src/.parts/**",
+        "scripts/verify-pairing-cta-static.mjs",
+        "src/qa.js",
+        "qa-enhancements.js"
       ],
       "dependsOn": [
         "build",
@@ -136,7 +145,9 @@
         "scripts/verify-pairing-cta.mjs",
         "src/menu-actions-loader.js",
         "src/pairing-posters.js",
+        "src/pairing-discovery.js",
         "pairing-posters.js",
+        "pairing-discovery.js",
         "pairing-posters.css",
         "menu-premium.css",
         "menu-stability*.css",
@@ -156,7 +167,7 @@
     },
     {
       "id": "menu-view",
-      "label": "Feed/photos/list navigation context, remembered view and optional shared feedback",
+      "label": "Feed/photos/list navigation context, remembered view and silent feedback",
       "paths": [
         "menu-grid.html",
         "menu-grid.css",
@@ -166,13 +177,15 @@
         "src/menu-view-mode.js",
         "src/menu-view-prefetch.js",
         "menu-view-mode.js",
-        "src/menu-feedback-entry.js",
-        "src/menu-feedback.js",
-        "menu-feedback.js",
         "menu-feedback.css",
         "scripts/test-menu-feedback.mjs",
         "scripts/test-menu-grid-merchandising-browser.mjs",
         "menu-grid-prepaint.js"
+      ],
+      "retiredPaths": [
+        "src/menu-feedback-entry.js",
+        "src/menu-feedback.js",
+        "menu-feedback.js"
       ],
       "dependsOn": [
         "build",
@@ -186,6 +199,7 @@
         ".github/workflows/order-reliability.yml",
         "menu-feed.html",
         "menu-feed.js",
+        "menu-feed-lead-photo.js",
         "menu-feed.css",
         "src/menu-feed.js",
         "src/menu-taste-wave.js",
@@ -217,7 +231,17 @@
         "menu-feed-viewer.js",
         "scripts/test-menu-feed-viewer-entry.mjs",
         "scripts/menu-feed-viewer-browser-cases.mjs",
-        "scripts/test-menu-feed-viewer-setup-diagnostics.mjs"
+        "scripts/test-menu-feed-viewer-setup-diagnostics.mjs",
+        "docs/taste-memory-release-qa.md",
+        "my-feed-entry.js",
+        "my-feed.css",
+        "my-feed.js",
+        "src/my-feed-policy.js",
+        "scripts/test-my-feed.mjs",
+        "taste-memory-policy.js",
+        "taste-memory.css",
+        "taste-memory.js",
+        "scripts/test-taste-memory.mjs"
       ],
       "dependsOn": [
         "menu-feed",
@@ -283,7 +307,8 @@
         "src/order-storage.d.ts",
         "src/order-storage-notice.js",
         "src/order-storage-notice.d.ts",
-        "src/order-ticket-storage.js"
+        "src/order-ticket-storage.js",
+        "scripts/test-order-storage-compat-browser.mjs"
       ],
       "dependsOn": [
         "order-model",
@@ -301,7 +326,14 @@
         "scripts/premium-feedback-regression.mjs",
         "scripts/test-menu-custom-pairing-browser.mjs",
         "scripts/adversarial-browser.mjs",
-        "scripts/test-order-release-built-browser.mjs"
+        "scripts/test-order-release-built-browser.mjs",
+        "scripts/test-choice-funnel-browser.mjs",
+        "taste-cart-entry.js",
+        "taste-cart-policy.js",
+        "taste-cart.css",
+        "taste-cart.js",
+        "scripts/test-taste-cart.mjs",
+        "taste-memory-policy.js"
       ],
       "dependsOn": [
         "order-model",
@@ -352,9 +384,12 @@
       "paths": [
         ".github/workflows/order-reliability.yml",
         "src/order-ticket.js",
+        "scripts/test-order-ticket.mjs",
         "cashier.html",
         "cashier.js",
-        "src/cashier.js"
+        "src/cashier.js",
+        "cashier-visual.js",
+        "cashier-visual.css"
       ],
       "dependsOn": [
         "order-model",
@@ -372,7 +407,9 @@
         "src/order-checkout.js",
         "src/order-checkout.d.ts",
         "docs/order-checkout.md",
-        "src/counter-checkout.js"
+        "src/counter-checkout.js",
+        "scripts/test-checkout-loader.mjs",
+        "scripts/test-order-checkout-staleness-browser.mjs"
       ],
       "dependsOn": [
         "order-model",
@@ -478,6 +515,7 @@
         "src/discover-rotation.ts",
         "src/pairings-data/**",
         "src/pairing-posters.js",
+        "src/pairing-discovery.js",
         "scripts/verify-pairing-cta.mjs",
         "pairing-posters.js",
         "pairing-posters.css"
@@ -532,6 +570,7 @@
         "social-offer.js",
         "src/social-offer.ts",
         "social-offer.css",
+        "scripts/verify-social-offer.mjs",
         "menu-preview.css"
       ],
       "dependsOn": [
@@ -576,7 +615,10 @@
       "paths": [
         "qa/business-profile.json",
         "map-live.css",
-        "scripts/verify-ios-route-webkit.mjs"
+        "scripts/verify-ios-route-webkit.mjs",
+        "qa/reyhan-client-handoff.md",
+        "scripts/test-reyhan-handoff.mjs",
+        "scripts/verify-critical-user-journeys.mjs"
       ],
       "dependsOn": [
         "build"
@@ -593,7 +635,9 @@
         "src/*.b64",
         "src/brand/**",
         "icon.svg",
-        "community-reel*.css"
+        "community-reel*.css",
+        "scripts/test-brand-wordmark.mjs",
+        "scripts/verify-brand-identity-assets.mjs"
       ],
       "dependsOn": [
         "build"
@@ -610,8 +654,10 @@
         "menu-pwa.js",
         "scripts/verify-offline-browser.mjs",
         "scripts/test-menu-catalog-revision.mjs",
+        "scripts/test-combo-video-cache.mjs",
         "offline.css",
-        "refresh.html"
+        "refresh.html",
+        "offline.html"
       ],
       "dependsOn": [
         "build"
@@ -629,7 +675,9 @@
         "scripts/live-smoke.mjs",
         ".github/workflows/live-smoke.yml",
         ".github/workflows/live-smoke-contract.yml",
-        ".nojekyll"
+        ".nojekyll",
+        "error-pages.js",
+        "scripts/verify-seo-content-deploy.mjs"
       ],
       "dependsOn": [
         "build",
@@ -700,6 +748,7 @@
       "paths": [
         "AGENTS.md",
         ".github/pull_request_template.md",
+        ".github/workflows/reviewdog.yml",
         "docs/codex-environment.md",
         "docs/qa/premium-repair-2026-09-05.md",
         "docs/qa/2026-10-28-pairing-video.md",
@@ -719,6 +768,7 @@
         "scripts/test-menu-responsiveness-gate.mjs",
         ".github/workflows/menu-responsiveness.yml",
         "scripts/lighthouse-comment.mjs",
+        "scripts/run-lighthouse-profile.mjs",
         "scripts/ensure-lighthouse-ffprobe.mjs",
         "scripts/signed-ubuntu-packages.mjs",
         "scripts/test-lighthouse-ffprobe.mjs",
@@ -728,18 +778,35 @@
         ".github/workflows/visual-regression.yml",
         ".github/workflows/dependency-build-edges.yml",
         "scripts/visual-regression.mjs",
+        "scripts/verify-ai-style-review-matrix.mjs",
         "qa.js",
+        "src/qa.js",
         ".github/workflows/causal-regression.yml",
         "qa/journey-latency-budgets.json",
         "scripts/causal-regression.mjs",
         "scripts/measure-journey-responsiveness.mjs",
         "scripts/test-journey-measurement.mjs",
         "docs/qa/causal-regression-pipeline.md",
-        "scripts/test-causal-regression-pipeline.mjs"
+        "scripts/test-causal-regression-pipeline.mjs",
+        "qa-enhancements.js",
+        "qa/evidence/pr515-mission8-performance-20261121.md",
+        "scripts/test-performance-delivery-regression.mjs",
+        "scripts/verify-p1-interface-contracts.mjs",
+        "scripts/verify-regression-contracts.mjs",
+        "scripts/generate-integrity-manifest.mjs"
       ],
       "dependsOn": [
         "build"
       ]
+    },
+    {
+      "id": "visual-review-evidence",
+      "label": "Reviewed visual changes bound to captured and verified source revisions",
+      "paths": [
+        "qa/reviewed-visual-changes.json",
+        "qa/reviewed-visual-changes.d/*.json"
+      ],
+      "dependsOn": []
     },
     {
       "id": "menu-nutrition",
@@ -756,6 +823,29 @@
       "dependsOn": [
         "build",
         "catalog"
+      ]
+    },
+    {
+      "id": "dessert-story",
+      "label": "Isolated Almond Tart experiment and negative guest route coverage; regular product photo preserved",
+      "paths": [
+        ".github/workflows/dessert-story-contract.yml",
+        "dessert-story.css",
+        "scripts/test-dessert-story-browser.mjs",
+        "scripts/test-dessert-story.mjs",
+        "src/dessert-story.js",
+        "src/dessert-story-loader.js",
+        "scripts/test-menu-feed-browser.mjs",
+        "scripts/verify-ios-route-webkit.mjs",
+        "src/products/menu-v1/desserts--almond-tart.webp"
+      ],
+      "dependsOn": [
+        "menu-feed",
+        "menu-list",
+        "menu-view",
+        "feed-social",
+        "product-photos",
+        "i18n"
       ]
     }
   ],
@@ -804,7 +894,8 @@
         "browser-prerequisites",
         "browser-diagnostics",
         "experience",
-        "menu-nutrition"
+        "menu-nutrition",
+        "dessert-story"
       ],
       "execution": "pipeline",
       "always": true
@@ -821,7 +912,8 @@
         "analytics",
         "order-storage",
         "offline-cache",
-        "publication"
+        "publication",
+        "dessert-story"
       ],
       "execution": "pipeline",
       "always": true
@@ -868,12 +960,25 @@
         "order-ui",
         "share-links",
         "offline-cache",
-        "browser-prerequisites"
+        "browser-prerequisites",
+        "dessert-story"
       ],
       "execution": "pipeline",
       "browsers": [
         "chromium"
       ]
+    },
+    {
+      "id": "home-returning-cache",
+      "label": "Returning visitor: home bundle, exact worker precache and namespace",
+      "kind": "contract",
+      "workflow": ".github/workflows/order-reliability.yml",
+      "command": "node --test scripts/test-home-navigation-cache.mjs",
+      "components": [
+        "home",
+        "offline-cache"
+      ],
+      "execution": "pipeline"
     },
     {
       "id": "home-navigation-browser",
@@ -1264,7 +1369,9 @@
         "shared-styles",
         "gallery",
         "families-combos",
-        "discover"
+        "discover",
+        "dessert-story",
+        "visual-review-evidence"
       ],
       "execution": "existing-workflow",
       "browsers": [
@@ -1398,7 +1505,8 @@
         "home",
         "menu-list",
         "business-profile",
-        "browser-prerequisites"
+        "browser-prerequisites",
+        "dessert-story"
       ],
       "execution": "existing-workflow",
       "browsers": [
@@ -1481,6 +1589,20 @@
         "browser-prerequisites"
       ],
       "execution": "pipeline",
+      "browsers": [
+        "chromium"
+      ]
+    },
+    {
+      "id": "dessert-story-browser",
+      "label": "Isolated Almond Tart fixture: four frames, three languages, swipe, modal geometry and strict CSP",
+      "kind": "browser",
+      "execution": "existing-workflow",
+      "workflow": ".github/workflows/dessert-story-contract.yml",
+      "command": "node scripts/test-dessert-story-browser.mjs",
+      "components": [
+        "dessert-story"
+      ],
       "browsers": [
         "chromium"
       ]
@@ -1939,6 +2061,7 @@
       ],
       "checks": [
         "source-contracts",
+        "home-returning-cache",
         "home-navigation-browser",
         "test-design-fixes-browser",
         "live-smoke"
@@ -2233,6 +2356,21 @@
       "checks": [
         "source-contracts",
         "menu-nutrition-browser"
+      ],
+      "metrics": []
+    },
+    {
+      "id": "dessert-story-four-frames",
+      "label": "Isolated TR/EN/RU four-frame fixture and story exclusion in the released feed, grid and list",
+      "components": [
+        "dessert-story"
+      ],
+      "checks": [
+        "source-contracts",
+        "dessert-story-browser",
+        "menu-feed-browser",
+        "visual-baseline",
+        "ios-route-webkit"
       ],
       "metrics": []
     }

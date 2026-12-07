@@ -4,7 +4,7 @@ const copy = {
   tr: {
     title: "Menüden seçmeler", lead: "Anına uygun bir başlangıç seç. İçeriği ve adetleri dilediğin gibi değiştir.",
     note: "Normal menü ürünleri ve fiyatları. Porsiyon, içerik ve alerjenleri kasada sorun. Çocuklar için uygunluğuna ebeveyn karar verir.",
-    all: "Tümü", pause: "Bir mola", together: "Birlikte", family: "Çocuklarla", takeaway: "Al götür",
+    all: "Tümü", pause: "Bir mola", together: "Birlikte", friends: "Arkadaşlarla", friendsLead: "Sınavdan sonra ya da akşam buluşmasında: iki kahve, paylaşmalık bir tatlı.", family: "Çocuklarla", takeaway: "Al götür",
     filters: "Anına göre seç", choose: "Seçimi incele", total: "Menü fiyatları toplamı", guests: { 1: "1 kişilik", 2: "2 kişilik", 4: "4 kişilik" },
     edit: "Adetleri değiştir, istemediğini kaldır veya başka bir ürün ekle. Ürünler siparişine ayrı ayrı eklenir.",
     quantity: "Adet", decrease: "Adedi azalt", increase: "Adedi artır", remove: "Kaldır", addProduct: "Başka bir ürün ekle",
@@ -27,7 +27,7 @@ const copy = {
   en: {
     title: "Menu selections", lead: "Find a starting point for your moment. Change the contents and quantities to suit you.",
     note: "Regular menu products and prices. Ask at the counter about portions, ingredients and allergens. Parents decide what is suitable for children.",
-    all: "All", pause: "Take a break", together: "Together", family: "With kids", takeaway: "To go",
+    all: "All", pause: "Take a break", together: "Together", friends: "With friends", friendsLead: "After an exam or over an evening catch-up: two coffees and a dessert to share.", family: "With kids", takeaway: "To go",
     filters: "Choose your moment", choose: "Choose this selection", total: "Menu total", guests: { 1: "Serves 1", 2: "Serves 2", 4: "Serves 4" },
     edit: "Change quantities, remove anything or add another item. Products are added as separate order lines.",
     quantity: "Quantity", decrease: "Decrease quantity", increase: "Increase quantity", remove: "Remove", addProduct: "Add another item",
@@ -50,7 +50,7 @@ const copy = {
   ru: {
     title: "Подборки из меню", lead: "Выбери идею под свой момент. Состав и количество можно изменить под себя.",
     note: "Обычные позиции и цены меню. Порции, состав и аллергены уточните на кассе. Что подойдёт ребёнку, решает родитель.",
-    all: "Все", pause: "На паузу", together: "Вместе", family: "С детьми", takeaway: "С собой",
+    all: "Все", pause: "На паузу", together: "Вместе", friends: "С друзьями", friendsLead: "После экзамена или на вечерней встрече: два кофе и десерт на двоих.", family: "С детьми", takeaway: "С собой",
     filters: "Выбрать по ситуации", choose: "Выбрать набор", total: "Сумма по меню", guests: { 1: "1 гость", 2: "2 гостя", 4: "4 гостя" },
     edit: "Измени количество, убери лишнее или добавь другую позицию. Продукты добавятся отдельными строками в заказ.",
     quantity: "Количество", decrease: "Уменьшить количество", increase: "Увеличить количество", remove: "Убрать", addProduct: "Добавить другую позицию",
@@ -424,7 +424,7 @@ export function createMenuCombosUi({ root, productIndex, orderProductIds, initia
     const buttons = new Map(Array.from(cards.querySelectorAll("[data-combo-recipe]"), card =>
       [card.dataset.comboRecipe, card.querySelector(".menu-combos-choose")]));
     cards.replaceChildren();
-    comboRecipes.filter(recipe => activeFilter === "all" || recipe.filters.includes(activeFilter)).forEach(recipe => {
+    comboRecipes.filter(recipe => activeFilter === "all" || (activeFilter === "friends" ? recipe.id === "together" : recipe.filters.includes(activeFilter))).forEach(recipe => {
       const quote = quoteComboSelection(recipe.id, recipe.items, productIndex);
       if (!quote.valid) return;
       const card = element("article", "menu-combos-card");
@@ -459,16 +459,19 @@ export function createMenuCombosUi({ root, productIndex, orderProductIds, initia
     });
   }
   function renderFilters() {
+    title.textContent = text(activeFilter === "friends" ? "friends" : "title");
+    lead.textContent = text(activeFilter === "friends" ? "friendsLead" : "lead");
     filterNav.setAttribute("aria-label", text("filters"));
     filterNav.replaceChildren();
-    filters.forEach(filter => {
+    (activeFilter === "friends" ? ["friends", ...filters] : filters).forEach(filter => {
       const control = button("menu-combos-filter", text(filter));
       control.dataset.comboFilter = filter;
       control.setAttribute("aria-pressed", String(filter === activeFilter));
       control.addEventListener("click", () => {
         onIntent?.();
         activeFilter = filter;
-        Array.from(filterNav.children).forEach(item => item.setAttribute("aria-pressed", String(item === control)));
+        renderFilters();
+        filterNav.querySelector(`[data-combo-filter="${filter}"]`)?.focus();
         renderCards();
       });
       filterNav.append(control);
@@ -613,7 +616,7 @@ export function createMenuCombosUi({ root, productIndex, orderProductIds, initia
       root.hidden = false;
       const section = root.closest(".menu-combos-section");
       if (section) section.hidden = false;
-      if (filters.includes(filter) && activeFilter !== filter) { activeFilter = filter; renderFilters(); renderCards(); }
+      if ((filter === "friends" || filters.includes(filter)) && activeFilter !== filter) { activeFilter = filter; renderFilters(); renderCards(); }
       title.focus({ preventScroll: true });
     },
     open(recipeId, trigger) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assertMappedPlan, checkedArtifact, collectReport as collectReportRaw, commandArgv, evaluateTimings as evaluateTimingsRaw, expectedTimingMatrix, impactPlan, matchesPath, safePath, validateGraph, verifyPlanIdentity, verifyReceipt as verifyReceiptRaw } from './causal-regression.mjs';
@@ -20,7 +21,7 @@ const combinedAppOwnership = {
   'menu-feedback.css': ['menu-view'],
   'menu-feedback.js': ['menu-view'],
   'scripts/lighthouse-comment.mjs': ['qa-registry'],
-  'scripts/test-menu-feed-browser.mjs': ['menu-list', 'menu-feed'],
+  'scripts/test-menu-feed-browser.mjs': ['menu-list', 'menu-feed', 'dessert-story'],
   'scripts/test-menu-feed-viewer-entry.mjs': ['feed-social'],
   'scripts/test-menu-feed.mjs': ['menu-feed'],
   'scripts/test-menu-feedback.mjs': ['menu-view'],
@@ -52,6 +53,17 @@ function timingReport() {
       evidence: { id: `transition-${i}`, start: RUN_START + i * 1000 + 1, end: RUN_START + i * 1000 + 101, correct: true, url: `${ORIGIN}/${sample.journeyId === 'menu-switch-feed' ? 'menu-feed.html' : 'menu.html'}` } })) };
 }
 
+test('takeaway animation regressions stay mapped to home entry contracts', () => {
+  const checks = ['takeaway-entry.js', 'scripts/test-takeaway-entry.mjs'];
+  for (const path of checks) {
+    const result = impactPlan(graph, [path]);
+    assert.deepEqual(result.unmappedPaths, [], path);
+    assert.ok(result.directComponents.includes('home'), path);
+    assert.ok(result.selectedChecks.includes('source-contracts'), path);
+    assert.ok(result.externalChecks.includes('contextual-entry-browser'), path);
+  }
+});
+
 test('paths stay inside the repository and slash-aware globs do not overselect siblings', () => {
   for (const path of ['../secret', '/etc/passwd', 'src/../secret', 'src\\a.js', 'src//a.js']) assert.equal(safePath(path), false);
   assert.equal(safePath('.github/workflows/causal-regression.yml'), true);
@@ -60,6 +72,18 @@ test('paths stay inside the repository and slash-aware globs do not overselect s
   assert.equal(matchesPath('src/a.js', 'src/**/*.js'), true);
   assert.equal(matchesPath('src/nested/a.js', 'src/**/*.js'), true);
   assert.equal(matchesPath('src/aXjs', 'src/*.js'), false);
+});
+
+test('reviewed visual evidence triggers baseline comparison without owning unrelated files', () => {
+  for (const path of ['qa/reviewed-visual-changes.json', 'qa/reviewed-visual-changes.d/robys-530-menu-and-reviews-20261206.json']) {
+    const result = impactPlan(graph, [path]);
+    assertMappedPlan(result);
+    assert.deepEqual(result.directComponents, ['visual-review-evidence']);
+    assert.ok(result.externalChecks.includes('visual-baseline'), path);
+  }
+  for (const path of ['qa/reviewed-visual-changes.d/README.md', 'qa/reviewed-visual-changes.d/nested/record.json', 'qa/unregistered-review.json']) {
+    assert.throws(() => assertMappedPlan(impactPlan(graph, [path])), /unmapped changed paths/);
+  }
 });
 
 test('registry commands are argv, never shell input', () => {
@@ -132,11 +156,13 @@ test('combined app inputs have narrow owners and preserve their actual menu and 
     assert.deepEqual(result.directComponents, owners, path);
     assert.deepEqual(result.unmappedPaths, [], path);
   }
-  const soundPaths = ['src/menu-feedback-entry.js', 'src/menu-feedback.js', 'menu-feedback.js', 'menu-feedback.css'];
+  const retiredSoundPaths = ['src/menu-feedback-entry.js', 'src/menu-feedback.js', 'menu-feedback.js', 'menu-feedback.css'];
   for (const path of ['src/menu-app.js', 'src/menu-feed.js']) {
-    assert.match(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'), /import "\.\/src\/menu-feedback-entry\.js"/);
+    assert.doesNotMatch(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'), /menu-feedback-entry\.js/);
   }
-  for (const path of soundPaths) {
+  // Legacy exact ownership is retained so deleting these assets still schedules
+  // both view-switch journeys rather than removing them from the impact plan.
+  for (const path of retiredSoundPaths) {
     const result = impactPlan(graph, [path]);
     for (const id of ['menu-switch-feed', 'menu-switch-list']) assert.ok(result.impactedJourneys.includes(id), `${path}: ${id}`);
     assert.ok(result.impactedComponents.includes('menu-list')); assert.ok(result.impactedComponents.includes('menu-feed'));
@@ -157,6 +183,91 @@ test('combined app inputs have narrow owners and preserve their actual menu and 
   assert.deepEqual(impactPlan(graph, [...Object.keys(combinedAppOwnership), unknown]).unmappedPaths, [unknown]);
 });
 
+
+test('retired sound sources retain literal deletion ownership but cannot be restored or hidden by a wildcard', () => {
+  const component = fixture => fixture.components.find(node => node.id === 'menu-view');
+  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const former = ['src/menu-feedback-entry.js', 'src/menu-feedback.js', 'menu-feedback.js'];
+  assert.deepEqual(component(graph).retiredPaths, former);
+  assert.doesNotThrow(() => validateGraph(graph, { files }));
+  for (const path of former) {
+    const plan = assertMappedPlan(impactPlan(graph, [path]));
+    assert.deepEqual(plan.directComponents, ['menu-view']);
+    assert.ok(plan.impactedJourneys.includes('menu-switch-feed'));
+    assert.ok(plan.impactedJourneys.includes('menu-switch-list'));
+    assert.throws(() => validateGraph(graph, { files: [...files, path] }), /Retired path is restored/);
+  }
+  const wildcard = structuredClone(graph);
+  component(wildcard).retiredPaths.push('src/menu-feedback*.js');
+  assert.throws(() => validateGraph(wildcard, { files }), /Retired path must be literal/);
+  const duplicate = structuredClone(graph);
+  component(duplicate).retiredPaths.push(former[0]);
+  assert.throws(() => validateGraph(duplicate, { files }), /Duplicate retired path/);
+  const overlap = structuredClone(graph);
+  component(overlap).paths.push('**/menu-feedback.*');
+  assert.throws(() => validateGraph(overlap, { files }), /Retired path overlaps an active source pattern/);
+  const unknown = 'src/menu-feedback-unregistered.js';
+  assert.throws(() => assertMappedPlan(impactPlan(graph, [unknown])), /unmapped changed paths/);
+});
+
+test('Dessert Stories ownership maps exact source and CI paths to real browser and visual evidence', () => {
+  const storyInputs = [
+    '.github/workflows/dessert-story-contract.yml',
+    'dessert-story.css',
+    'scripts/test-dessert-story-browser.mjs',
+    'scripts/test-dessert-story.mjs',
+    'src/dessert-story.js',
+    'src/dessert-story-loader.js'
+  ];
+  for (const path of storyInputs) {
+    const plan = impactPlan(graph, [path]);
+    assert.deepEqual(plan.directComponents, ['dessert-story'], path);
+    assert.deepEqual(plan.unmappedPaths, [], path);
+    assert.doesNotThrow(() => assertMappedPlan(plan), path);
+    for (const checkId of ['source-contracts', 'security-contracts', 'menu-feed-browser']) {
+      assert.ok(plan.selectedChecks.includes(checkId), path + ': ' + checkId);
+    }
+    for (const checkId of ['dessert-story-browser', 'visual-baseline', 'ios-route-webkit']) {
+      assert.ok(plan.externalChecks.includes(checkId), path + ': ' + checkId);
+    }
+    assert.ok(plan.impactedJourneys.includes('dessert-story-four-frames'), path);
+  }
+  // Reviewed PR #527 paths and this registry repair. The list is intentionally
+  // explicit: an unknown sibling must remain unmapped rather than pass by glob.
+  const reviewedPrPaths = [
+    '.github/workflows/dessert-story-contract.yml', 'dessert-story.css',
+    'integrity-manifest.json', 'menu-feed.html', 'menu-grid.html', 'menu.html',
+    'scripts/test-dessert-story-browser.mjs', 'scripts/test-dessert-story.mjs',
+    'scripts/test-menu-feed-browser.mjs', 'scripts/verify-ios-route-webkit.mjs', 'src/dessert-story.js',
+    'src/dessert-story-loader.js', 'src/products/menu-v1/desserts--almond-tart.webp',
+    'sw-core-v64.js', 'qa/causal-regression-graph.json',
+    'scripts/test-causal-regression-pipeline.mjs'
+  ];
+  const wholePr = impactPlan(graph, reviewedPrPaths);
+  assert.deepEqual(wholePr.unmappedPaths, []);
+  assert.doesNotThrow(() => assertMappedPlan(wholePr));
+  for (const checkId of ['dessert-story-browser', 'visual-baseline', 'ios-route-webkit']) {
+    assert.ok(wholePr.externalChecks.includes(checkId), checkId);
+  }
+  const check = graph.checks.find(item => item.id === 'dessert-story-browser');
+  assert.equal(check.execution, 'existing-workflow');
+  assert.equal(check.workflow, '.github/workflows/dessert-story-contract.yml');
+  assert.equal(check.command, 'node scripts/test-dessert-story-browser.mjs');
+  assert.deepEqual(check.browsers, ['chromium']);
+  const workflow = readFileSync(new URL('../.github/workflows/dessert-story-contract.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /run: node --test scripts\/test-dessert-story\.mjs/);
+  assert.match(workflow, /run: node scripts\/test-dessert-story-browser\.mjs/);
+  for (const unknown of [
+    'src/dessert-story-unregistered.js',
+    'scripts/test-dessert-story-unregistered.mjs',
+    '.github/workflows/dessert-story-unregistered.yml'
+  ]) {
+    const rejected = impactPlan(graph, [unknown]);
+    assert.deepEqual(rejected.unmappedPaths, [unknown], unknown);
+    assert.throws(() => assertMappedPlan(rejected), /unmapped changed paths/);
+  }
+});
+
 test('planning refuses missing ownership before publishing its execution matrix', () => {
   const failedCombinedPlan = { unmappedPaths: Object.keys(combinedAppOwnership) };
   assert.throws(() => assertMappedPlan(failedCombinedPlan), /Plan has unmapped changed paths/);
@@ -171,7 +282,7 @@ test('planning refuses missing ownership before publishing its execution matrix'
 });
 
 test('Lighthouse prerequisites select source contracts and their existing mobile and desktop consumers', () => {
-  const inputs = ['scripts/ensure-lighthouse-ffprobe.mjs', 'scripts/test-lighthouse-ffprobe.mjs',
+  const inputs = ['scripts/run-lighthouse-profile.mjs', 'scripts/ensure-lighthouse-ffprobe.mjs', 'scripts/test-lighthouse-ffprobe.mjs',
     '.github/workflows/lighthouse-build-smoke.yml', '.github/workflows/lighthouse-profile.yml'];
   for (const path of inputs) {
     const result = impactPlan(graph, [path]);
@@ -283,6 +394,26 @@ test('family photo and offline checks retain their relevant component owners', (
   }
 });
 
+test('reviewdog and combo video cache changes have exact owners and fail closed for unknown neighbors', () => {
+  const cases = [
+    ['.github/workflows/reviewdog.yml', 'qa-registry'],
+    ['scripts/test-combo-video-cache.mjs', 'offline-cache']
+  ];
+  for (const [path, owner] of cases) {
+    const plan = impactPlan(graph, [path]);
+    assert.deepEqual(plan.directComponents, [owner], path);
+    assert.deepEqual(plan.unmappedPaths, [], path);
+    assert.doesNotThrow(() => assertMappedPlan(plan));
+    assert.ok(plan.selectedChecks.includes('source-contracts'), path);
+    assert.ok(plan.selectedChecks.includes('security-contracts'), path);
+  }
+  for (const path of ['.github/workflows/reviewdog-unregistered.yml', 'scripts/test-combo-video-cache-unregistered.mjs']) {
+    const plan = impactPlan(graph, [path]);
+    assert.deepEqual(plan.unmappedPaths, [path]);
+    assert.throws(() => assertMappedPlan(plan), /Plan has unmapped changed paths/);
+  }
+});
+
 test('Playwright prerequisites select their actual browser consumers without application or Lighthouse fanout', () => {
   const pipeline = ['source-contracts', 'security-contracts', 'menu-feed-browser', 'home-navigation-browser',
     'product-reveal-browser', 'smart-cart-browser', 'discover-deck-browser', 'test-design-fixes-browser', 'adversarial-browser', 'menu-nutrition-browser'];
@@ -358,7 +489,8 @@ test('adopted setup workflows and canonical iOS assertions retain narrow ownersh
     assert.deepEqual(result.unmappedPaths, []);
   }
   const routeAssertions = impactPlan(graph, ['scripts/verify-ios-route-webkit.mjs']);
-  assert.deepEqual(routeAssertions.directComponents, ['business-profile']);
+  assert.deepEqual(routeAssertions.directComponents, ['business-profile', 'dessert-story']);
+  assert.ok(routeAssertions.impactedJourneys.includes('dessert-story-four-frames'));
   assert.ok(routeAssertions.impactedJourneys.includes('business-directions'));
   assert.ok(routeAssertions.externalChecks.includes('ios-route-webkit'));
   assert.equal(routeAssertions.impactedComponents.includes('browser-prerequisites'), false);
@@ -583,4 +715,100 @@ test('transition URLs must match the declared local HTTPS origin and the journey
     const changed = timingReport(); mutate(changed); assert.equal(evaluateTimings(changed, plan(), graph).status, 'INCOMPLETE');
   }
   assert.equal(evaluateTimings(timingReport(), plan(), graph).status, 'PASS');
+});
+
+test('Taste Memory, My Feed, visual basket, cashier and brand additions have explicit causal owners', () => {
+  const ownership = {
+    "cashier-visual.css": [
+      "ticket-qr"
+    ],
+    "cashier-visual.js": [
+      "ticket-qr"
+    ],
+    "docs/taste-memory-release-qa.md": [
+      "feed-social"
+    ],
+    "my-feed-entry.js": [
+      "feed-social"
+    ],
+    "my-feed.css": [
+      "feed-social"
+    ],
+    "my-feed.js": [
+      "feed-social"
+    ],
+    "src/my-feed-policy.js": [
+      "feed-social"
+    ],
+    "scripts/test-my-feed.mjs": [
+      "feed-social"
+    ],
+    "taste-memory-policy.js": [
+      "feed-social",
+      "order-ui"
+    ],
+    "taste-memory.css": [
+      "feed-social"
+    ],
+    "taste-memory.js": [
+      "feed-social"
+    ],
+    "scripts/test-taste-memory.mjs": [
+      "feed-social"
+    ],
+    "taste-cart-entry.js": [
+      "order-ui"
+    ],
+    "taste-cart-policy.js": [
+      "order-ui"
+    ],
+    "taste-cart.css": [
+      "order-ui"
+    ],
+    "taste-cart.js": [
+      "order-ui"
+    ],
+    "scripts/test-taste-cart.mjs": [
+      "order-ui"
+    ],
+    "scripts/test-brand-wordmark.mjs": [
+      "media",
+      "shared-styles"
+    ],
+    "scripts/verify-brand-identity-assets.mjs": [
+      "media",
+      "shared-styles"
+    ]
+  };
+  for (const [path, owners] of Object.entries(ownership)) {
+    const result = impactPlan(graph, [path]);
+    assert.deepEqual([...result.directComponents].sort(), owners, path);
+    assert.deepEqual(result.unmappedPaths, [], path);
+    assert.ok(result.selectedChecks.includes('source-contracts'), path);
+    if (owners.includes('feed-social')) {
+      assert.ok(result.selectedChecks.includes('menu-feed-browser'), path);
+      assert.ok(result.impactedJourneys.includes('feed-likes-views'), path);
+    }
+    if (owners.includes('order-ui')) {
+      assert.ok(result.impactedJourneys.includes('cart-edit-remove'), path);
+    }
+    if (owners.includes('ticket-qr')) {
+      assert.ok(result.impactedJourneys.includes('cashier-static-ticket'), path);
+      assert.ok(result.selectedChecks.includes('counter-contracts'), path);
+    }
+  }
+  // Do not silently accept unregistered siblings when a new feature is added.
+  for (const path of ['taste-memory-unregistered.js', 'my-feed-unregistered.js',
+    'taste-cart-unregistered.js', 'cashier-visual-unregistered.js']) {
+    assert.deepEqual(impactPlan(graph, [path]).unmappedPaths, [path]);
+  }
+});
+
+test('versioned and minified home QA source remains owned by both home and QA contracts', () => {
+  const result = impactPlan(graph, ['src/qa.js']);
+  assert.deepEqual(result.unmappedPaths, []);
+  assert(result.directComponents.includes('home'));
+  assert(result.directComponents.includes('qa-registry'));
+  assert(result.selectedChecks.includes('source-contracts'));
+  assert.deepEqual(impactPlan(graph, ['src/qa-unregistered.js']).unmappedPaths, ['src/qa-unregistered.js']);
 });

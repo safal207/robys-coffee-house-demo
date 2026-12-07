@@ -10,6 +10,10 @@ const ticket = getOrCreateOrderTicket({ version: 1, groups: [
 ] });
 
 const checkoutSource = readFileSync("src/order-checkout.js", "utf8");
+const displayOnlyStart = checkoutSource.indexOf("const displayOnlyCopy =");
+const displayOnlyEnd = checkoutSource.indexOf("\n};", displayOnlyStart);
+assert.ok(displayOnlyStart >= 0 && displayOnlyEnd > displayOnlyStart, "Fixture must include the actual display-only copy");
+const displayOnlyFixtures = checkoutSource.slice(displayOnlyStart, displayOnlyEnd + 3);
 const checkoutContinuation = checkoutSource.slice(checkoutSource.indexOf("export async function openOrderCheckout("))
   .replace("export async function", "async function");
 const staleDraft = { version: 1, groups: [{ quantity: 1, items: [{ id: "brew-hot:black-tea", quantity: 1 }] }] };
@@ -68,7 +72,7 @@ function checkoutFixture({ configuration = async () => ({ enabled: true, checkou
     counterCheckoutUrl, element: (tag, className, text) => new Element(tag, className, text),
     checkoutErrorMessage: error => error.name === "OrderLegacyConflictError" ? "Choose which cart to keep" : "Unavailable"
   };
-  const open = runInNewContext(`${checkoutContinuation}\nopenOrderCheckout`, context);
+  const open = runInNewContext(`${displayOnlyFixtures}\n${checkoutContinuation}\nopenOrderCheckout`, context);
   return { open, calls, document, readStarted: readStarted.promise };
 }
 
