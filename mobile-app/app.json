@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Roby's Coffee House",
+    "slug": "robys-coffee-house-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.safal207.robyscoffeehouse.mobile"
+    },
+    "ios": {
+      "bundleIdentifier": "com.safal207.robyscoffeehouse.mobile"
+    }
+  }
+}
