@@ -2,27 +2,30 @@ name: Robys Android emulator acceptance
 on:
   push:
     branches: [mobile/android-apk-v1]
-    paths: ['.github/workflows/mobile-emulator.yml', 'qa-mobile/**']
+    paths: ['.github/workflows/mobile-emulator.yml', '.github/workflows/mobile-android-apk.yml', 'qa-mobile/**', 'mobile-app/**']
   workflow_dispatch:
 concurrency:
   group: robys-mobile-emulator
   cancel-in-progress: true
 permissions:
   contents: read
-  actions: read
 jobs:
+  apk:
+    uses: ./.github/workflows/mobile-android-apk.yml
   emulator:
+    needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Fetch exact previously built APK
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - name: Fetch APK built in this workflow
+        uses: actions/download-artifact@v7
         with:
           name: robys-android-test-apk
-          run-id: 48619653017
-          github-token: ${{ github.token }}
           path: apk
+      - name: Verify downloaded APK digest
+        working-directory: apk
+        run: sha256sum -c SHA256SUMS
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -40,7 +43,7 @@ jobs:
           script: python3 qa-mobile/emulator-smoke.py
       - name: Upload evidence even on failure
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: robys-emulator-evidence
           path: evidence/

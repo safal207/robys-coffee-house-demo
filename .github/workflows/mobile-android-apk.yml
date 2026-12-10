@@ -1,8 +1,6 @@
 name: Robys Android APK
 on:
-  push:
-    branches: [mobile/android-apk-v1]
-    paths: ['mobile-app/**']
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,11 +9,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -27,11 +25,21 @@ jobs:
           cd android-build
           npx expo install react-native-webview react-native-safe-area-context
           npx expo prebuild --platform android --no-install
-      - name: Build test APK
+      - name: Build standalone test APK (release mode, test signing)
         working-directory: android-build/android
-        run: ./gradlew :app:assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+        run: ./gradlew :app:assembleRelease --no-daemon
+      - name: Verify APK contains JS bundle and valid signature
+        working-directory: android-build/android
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          python3 -c 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); i=z.getinfo("assets/index.android.bundle"); assert i.file_size > 10000, i.file_size; print("Embedded JavaScript bundle:",i.file_size,"bytes")' "$APK"
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose "$APK"
+          mkdir -p ../../apk-output
+          cp "$APK" ../../apk-output/robys-test.apk
+          cd ../../apk-output
+          sha256sum robys-test.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v6
         with:
           name: robys-android-test-apk
-          path: android-build/android/app/build/outputs/apk/debug/app-debug.apk
+          path: apk-output/
           if-no-files-found: error

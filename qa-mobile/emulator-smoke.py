@@ -15,10 +15,15 @@ def find(label,timeout=45):
         try:
             root=tree()
             for n in root.iter("node"):
+                if "Unable to load script" in (n.get("text") or ""):
+                    raise AssertionError("React Native bundle startup failure")
                 if any(v and (v.strip().casefold() == label.casefold() or v.strip().removesuffix(" →").casefold() == label.casefold() or v.strip().casefold().endswith(" "+label.casefold())) for v in (n.get("text"), n.get("content-desc"))):
                     return n
         except (ET.ParseError,subprocess.SubprocessError): pass
         time.sleep(2)
+    try:
+        print("Visible UI labels:", [(n.get("text"), n.get("content-desc")) for n in tree().iter("node") if n.get("text") or n.get("content-desc")], flush=True)
+    except Exception: pass
     raise AssertionError("Missing UI label: "+label)
 def tap(label):
     n=find(label)
@@ -32,7 +37,7 @@ def step(name,fn):
         results.append({"name":name,"status":"FAIL","error":str(e)})
         raise
 def install():
-    p=adb("install","-r","apk/app-debug.apk")
+    p=adb("install","-r","apk/robys-test.apk")
     assert b"Success" in p.stdout,p.stdout
 def launch():
     adb("shell","monkey","-p",PKG,"-c","android.intent.category.LAUNCHER","1")
@@ -45,6 +50,7 @@ def menu():
     tap("Menu"); find("List view")
     # Verify a site-rendered control, not just the native toolbar.
     find("Classic menu",60)
+    find("Menu in photos",60)
 def back():
     adb("shell","input","keyevent","4")
     find("Build my order",45)
