@@ -2,8 +2,11 @@ name: Robys Android emulator acceptance
 on:
   push:
     branches: [mobile/android-apk-v1]
-    paths: ['.github/workflows/mobile-emulator.yml']
+    paths: ['.github/workflows/mobile-emulator.yml', 'qa-mobile/**']
   workflow_dispatch:
+concurrency:
+  group: robys-mobile-emulator
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
