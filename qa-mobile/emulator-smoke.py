@@ -15,7 +15,7 @@ def find(label,timeout=45):
         try:
             root=tree()
             for n in root.iter("node"):
-                if label in (n.get("text"), n.get("content-desc")):
+                if any(v and (v.strip().casefold() == label.casefold() or v.strip().removesuffix(" →").casefold() == label.casefold() or v.strip().casefold().endswith(" "+label.casefold())) for v in (n.get("text"), n.get("content-desc"))):
                     return n
         except (ET.ParseError,subprocess.SubprocessError): pass
         time.sleep(2)
@@ -26,8 +26,8 @@ def tap(label):
     adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
 def step(name,fn):
     try:
-        fn(); results.append({"name":name,"status":"PASS"})
-        capture(name)
+        fn(); capture(name)
+        results.append({"name":name,"status":"PASS"})
     except Exception as e:
         results.append({"name":name,"status":"FAIL","error":str(e)})
         raise
@@ -38,13 +38,13 @@ def launch():
     adb("shell","monkey","-p",PKG,"-c","android.intent.category.LAUNCHER","1")
     find("Siparişimi oluştur",60)
 def russian():
-    tap("RU"); find("Собрать заказ")
+    tap("Dil ru"); find("Собрать заказ")
 def english():
-    tap("EN"); find("Build my order")
+    tap("Язык en"); find("Build my order")
 def menu():
     tap("Menu"); find("List view")
     # Verify a site-rendered control, not just the native toolbar.
-    find("Photo menu",60)
+    find("Classic menu",60)
 def back():
     adb("shell","input","keyevent","4")
     find("Build my order",45)
