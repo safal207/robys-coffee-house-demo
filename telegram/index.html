@@ -37,18 +37,35 @@
       <a href="../smart-choice/" data-route="smart"><img src="../src/products/sets-v1/cool-lime-macaron.webp" alt="" width="220" height="110" loading="lazy"><strong data-tr="Akıllı seçim" data-en="Smart Choice" data-ru="Умный выбор">Akıllı seçim</strong><small data-tr="Sana uygun lezzeti bul" data-en="Find your pairing" data-ru="Найди своё сочетание">Sana uygun lezzeti bul</small></a>
       <a href="../menu-feed.html?view=feed" data-route="feed"><img src="../src/products/sets-v1/iced-san-sebastian.webp" alt="" width="220" height="110" loading="lazy"><strong data-tr="Kişisel akış" data-en="Personal feed" data-ru="Личная лента">Kişisel akış</strong><small data-tr="Menüde favorilerini keşfet" data-en="Discover favorites in the menu" data-ru="Находи любимое в меню">Menüde favorilerini keşfet</small></a>
     </nav>
-    <aside class="notice" data-tr="Sipariş taslağı menüde hazırlanır; ödeme ve kafeye otomatik gönderim bu sürümde yoktur." data-en="Prepare your order draft in the menu; payment and automatic delivery to the café are not available in this version." data-ru="Черновик заказа оформляется в меню. Оплаты и автоматической отправки в кафе пока нет.">Sipariş taslağı menüde hazırlanır; ödeme ve kafeye otomatik gönderim bu sürümde yoktur.</aside>
+    <section aria-labelledby="pair-title">
+      <h2 id="pair-title" data-tr="İki lezzet, bir an" data-en="Two tastes, one moment" data-ru="Два вкуса, один момент">İki lezzet, bir an</h2>
+      <div class="taste-strip">
+        <a href="../smart-choice/" data-route="smart"><img src="../src/products/sets-v1/cool-lime-macaron.webp" width="300" height="180" alt="" loading="lazy"><strong>Cool Lime + Macaron</strong></a>
+        <a href="../smart-choice/" data-route="smart"><img src="../src/products/sets-v1/iced-san-sebastian.webp" width="300" height="180" alt="" loading="lazy"><strong>Iced Latte + San Sebastian</strong></a>
+      </div>
+    </section>
+    <aside class="notice" data-tr="Sipariş taslağı menüde hazırlanır. Ödeme kasada yapılır; gönderim yalnızca doğrulanmış oturumda ve açık onayla mümkündür." data-en="Build your draft in the menu. Payment is at the counter; submission requires a verified session and explicit confirmation." data-ru="Собери черновик в меню. Оплата на кассе; отправка только с подтверждённой сессией и явным согласием.">Sipariş taslağı menüde hazırlanır. Ödeme kasada yapılır; gönderim yalnızca doğrulanmış oturumda ve açık onayla mümkündür.</aside>
     <section class="account" aria-labelledby="account-title">
       <h2 id="account-title" data-tr="Telegram hesabı" data-en="Telegram account" data-ru="Аккаунт Telegram">Telegram hesabı</h2>
       <button type="button" class="cta" id="auth-button" hidden data-tr="Giriş yap" data-en="Sign in" data-ru="Войти">Giriş yap</button>
       <p class="mode" id="auth-status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="account" id="order-panel" aria-labelledby="order-title">
+      <h2 id="order-title" data-tr="Siparişim" data-en="My order" data-ru="Мой заказ">Siparişim</h2>
+      <p data-tr="Sepetini menüde oluştur, burada kontrol et." data-en="Build your cart in the menu, review it here." data-ru="Собери корзину в меню и проверь её здесь.">Sepetini menüde oluştur, burada kontrol et.</p>
+      <a class="order-edit" href="../menu-feed.html?view=feed" data-route="feed" data-tr="Menüye git" data-en="Open menu" data-ru="В меню">Menüye git</a>
+      <button type="button" class="cta" id="order-review" hidden data-tr="Sepeti kontrol et" data-en="Review cart" data-ru="Проверить корзину">Sepeti kontrol et</button>
+      <ul id="order-lines" class="order-lines"></ul><p id="order-total"></p>
+      <button type="button" class="cta" id="order-send" hidden data-tr="Siparişi kasaya gönder" data-en="Send order to counter" data-ru="Отправить заказ на кассу">Siparişi kasaya gönder</button>
+      <button type="button" id="order-refresh" hidden data-tr="Durumu yenile" data-en="Refresh status" data-ru="Обновить статус">Durumu yenile</button>
+      <p id="order-status" role="status" aria-live="polite"></p>
     </section>
     <p id="mode" class="mode" role="status" data-tr="Web önizleme" data-en="Web preview" data-ru="Веб-предпросмотр">Web önizleme</p>
   </main>
   <footer class="dock" aria-label="Roby’s">
     <a href="./" aria-current="page"><span aria-hidden="true">⌂</span><strong data-tr="Ana sayfa" data-en="Home" data-ru="Главная">Ana sayfa</strong></a>
     <a href="../menu-feed.html?view=feed" data-route="feed"><span aria-hidden="true">▦</span><strong data-tr="Menü" data-en="Menu" data-ru="Меню">Menü</strong></a>
-    <a href="../smart-choice/" data-route="smart"><span aria-hidden="true">✦</span><strong data-tr="Keşfet" data-en="Discover" data-ru="Подбор">Keşfet</strong></a>
+    <a href="#order-panel"><span aria-hidden="true">▤</span><strong data-tr="Sipariş" data-en="Order" data-ru="Заказ">Sipariş</strong></a>
     <a href="#account-title"><span aria-hidden="true">◎</span><strong data-tr="Hesap" data-en="Account" data-ru="Профиль">Hesap</strong></a>
   </footer>
 </body>

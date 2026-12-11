@@ -1,3 +1,4 @@
+import { createCheckout } from "./checkout.js";
 const allowed = new Set(["tr", "en", "ru"]);
 const routes = Object.freeze({ feed: "../menu-feed.html?view=feed", list: "../menu.html?view=list", grid: "../menu-grid.html?view=grid", smart: "../smart-choice/", home: "../" });
 const modeCopy = { tr: "Telegram Mini App", en: "Telegram Mini App", ru: "Telegram Mini App" };
@@ -20,8 +21,10 @@ function start() {
   let language = chooseLanguage(requested, saved, embedded ? tg.initDataUnsafe?.user?.language_code : navigator.language);
   const authButton = document.querySelector("#auth-button"), authStatus = document.querySelector("#auth-status");
   const statusCopy = { tr: ["Telegram içinde giriş yapabilirsin.", "Doğrulanmış oturum", "Giriş yapılamadı. Uygulamayı yeniden aç."], en: ["Sign in inside Telegram.", "Verified session", "Sign-in unavailable. Reopen the app."], ru: ["Войти можно внутри Telegram.", "Сессия подтверждена", "Вход недоступен. Открой приложение заново."] };
-  let authState = 0, pending = false;
-  const renderAuth = () => { authStatus.textContent = statusCopy[language][authState]; authButton.hidden = !embedded || !tg.initData || authState === 1; authButton.disabled = pending; };
+  let authState = 0, pending = false, checkout;
+  const renderAuth = () => { authStatus.textContent = statusCopy[language][authState]; authButton.hidden = !embedded || !tg.initData || authState === 1; authButton.disabled = pending; checkout?.render(); };
+  checkout = createCheckout({ getLanguage: () => language, isAuthenticated: () => authState === 1,
+    onAuthExpired: () => { authState = 2; renderAuth(); } });
   const theme = () => { document.documentElement.dataset.theme = embedded && tg.colorScheme === "dark" ? "dark" : "light"; };
   function render() {
     document.documentElement.lang = language;

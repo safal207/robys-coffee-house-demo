@@ -43,3 +43,13 @@ body { padding-bottom: calc(108px + env(safe-area-inset-bottom) + var(--tg-conte
 .dock a[aria-current="page"] { background: #ae794222; }
 .dock a span { font-size: 1.4rem; line-height: 1; }
 @media (prefers-reduced-motion: reduce) { .tiles a, .cta, .langs button, .dock a { transition: none; } .tiles a:active, .cta:active, .langs button:active, .dock a:active { transform: none; } }
+
+.taste-strip { display: grid; grid-auto-flow: column; grid-auto-columns: min(78%, 300px); overflow-x: auto; gap: 12px; scroll-snap-type: x mandatory; padding: 4px 4px 12px; }
+.taste-strip a { scroll-snap-align: start; border-radius: 16px; overflow: hidden; border: 1px solid #ae794255; display: flex; flex-direction: column; gap: 8px; }
+.taste-strip img { width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: cover; }
+.taste-strip strong { padding: 0 10px 10px; }
+.order-edit { display: inline-flex; min-height: 44px; align-items: center; text-decoration: underline; }
+.order-lines { padding-left: 1.4rem; line-height: 1.5; }
+#order-panel, #account-title { scroll-margin-top: 16px; }
+#order-total { font-weight: 750; }
+#order-refresh { padding: 0 12px; }
