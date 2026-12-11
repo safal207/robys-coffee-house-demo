@@ -9,7 +9,7 @@ def capture(name):
 def tree():
     adb("shell","uiautomator","dump","/sdcard/robys-ui.xml")
     return ET.fromstring(adb("exec-out","cat","/sdcard/robys-ui.xml").stdout)
-def find(label,timeout=45):
+def find(label,timeout=45,resource_id=False):
     end=time.monotonic()+timeout
     while time.monotonic()<end:
         try:
@@ -17,7 +17,11 @@ def find(label,timeout=45):
             for n in root.iter("node"):
                 if "Unable to load script" in (n.get("text") or ""):
                     raise AssertionError("React Native bundle startup failure")
-                if any(v and (v.strip().casefold() == label.casefold() or v.strip().removesuffix(" →").casefold() == label.casefold() or v.strip().casefold().endswith(" "+label.casefold())) for v in (n.get("text"), n.get("content-desc"))):
+                if resource_id:
+                    if n.get("resource-id") == label or (n.get("resource-id") or "").endswith("/"+label):
+                        assert n.get("clickable") == "true", n.attrib
+                        return n
+                elif any(v and v.strip().removesuffix(" →").casefold() == label.casefold() for v in (n.get("text"), n.get("content-desc"))):
                     return n
         except (ET.ParseError,subprocess.SubprocessError): pass
         time.sleep(2)
@@ -25,8 +29,9 @@ def find(label,timeout=45):
         print("Visible UI labels:", [(n.get("text"), n.get("content-desc")) for n in tree().iter("node") if n.get("text") or n.get("content-desc")], flush=True)
     except Exception: pass
     raise AssertionError("Missing UI label: "+label)
-def tap(label):
-    n=find(label)
+def tap(label,resource_id=False):
+    n=find(label,resource_id=resource_id)
+    print("Tap:",label,n.attrib,flush=True)
     x1,y1,x2,y2=map(int,re.findall(r"\d+",n.attrib["bounds"]))
     adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
 def step(name,fn):
@@ -43,14 +48,25 @@ def launch():
     adb("shell","monkey","-p",PKG,"-c","android.intent.category.LAUNCHER","1")
     find("Siparişimi oluştur",60)
 def russian():
-    tap("Dil ru"); find("Собрать заказ")
+    tap("robys-lang-ru",True); find("Собрать заказ")
 def english():
-    tap("Язык en"); find("Build my order")
+    tap("robys-lang-en",True); find("Build my order")
 def menu():
-    tap("Menu"); find("List view")
+    tap("robys-tab-menu",True); find("List view")
+    assert find("robys-tab-menu",resource_id=True).get("selected") == "true"
     # Verify a site-rendered control, not just the native toolbar.
     find("Classic menu",60)
     find("Menu in photos",60)
+def discover():
+    tap("robys-tab-discover",True)
+    find("Roby's Taste Journey | Discover the Menu",60)
+    assert find("robys-tab-discover",resource_id=True).get("selected") == "true"
+    tap("robys-lang-ru",True)
+    find("Roby's Taste Journey | Знакомство с меню",60)
+    tap("robys-lang-en",True)
+    find("Roby's Taste Journey | Discover the Menu",60)
+    tap("robys-tab-home",True)
+    find("Build my order")
 def back():
     adb("shell","input","keyevent","4")
     find("Build my order",45)
@@ -62,6 +78,7 @@ try:
     step("04-english",english)
     step("05-menu",menu)
     step("06-back",back)
+    step("07-discover-localization",discover)
 finally:
     try: capture("final")
     except Exception: pass
