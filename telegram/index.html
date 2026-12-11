@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://telegram.org/js/telegram-web-app.js; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types robys-pwa">
+  <title>Roby's Coffee House · Mini App</title>
+  <link rel="icon" href="../icon.svg">
+  <link rel="stylesheet" href="app.css">
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <img src="../src/brand/robys-compact-master-v1.svg" alt="Roby's Coffee House" width="150" height="62">
+      <div class="langs" aria-label="Dil / Language / Язык">
+        <button type="button" data-lang="tr" aria-pressed="true">TR</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+      </div>
+    </header>
+    <section class="hero">
+      <img src="../src/robys-hero-poster.jpg" alt="" width="720" height="420" fetchpriority="high">
+      <div class="hero-copy">
+        <p class="eyebrow">GAZİPAŞA · ROBY'S</p>
+        <h1 data-tr="Kendine güzel bir an seç" data-en="Find your perfect moment" data-ru="Выбери свой момент удовольствия">Kendine güzel bir an seç</h1>
+        <a class="cta" id="menu-link" href="../menu-feed.html?view=feed" data-route="feed" data-tr="Menüyü keşfet" data-en="Explore the menu" data-ru="Открыть меню">Menüyü keşfet</a>
+      </div>
+    </section>
+    <h2 data-tr="Bugün ne istersin?" data-en="What are you craving?" data-ru="Чего хочется сегодня?">Bugün ne istersin?</h2>
+    <nav class="tiles" aria-label="Roby's">
+      <a href="../menu.html?view=list" data-route="list"><span class="tile-symbol" aria-hidden="true">☕</span><strong data-tr="Tüm menü" data-en="Full menu" data-ru="Всё меню">Tüm menü</strong><small data-tr="Kahve, tatlı ve daha fazlası" data-en="Coffee, dessert and more" data-ru="Кофе, десерты и другое">Kahve, tatlı ve daha fazlası</small></a>
+      <a href="../menu-grid.html?view=grid" data-route="grid"><span class="tile-symbol" aria-hidden="true">▦</span><strong data-tr="Fotoğraflar" data-en="Photo menu" data-ru="Фотоменю">Fotoğraflar</strong><small data-tr="Görerek seç" data-en="Choose by photo" data-ru="Выбирай по фото">Görerek seç</small></a>
+      <a href="../smart-choice/" data-route="smart"><img src="../src/products/sets-v1/cool-lime-macaron.webp" alt="" width="220" height="110" loading="lazy"><strong data-tr="Akıllı seçim" data-en="Smart Choice" data-ru="Умный выбор">Akıllı seçim</strong><small data-tr="Sana uygun lezzeti bul" data-en="Find your pairing" data-ru="Найди своё сочетание">Sana uygun lezzeti bul</small></a>
+      <a href="../menu-feed.html?view=feed" data-route="feed"><img src="../src/products/sets-v1/iced-san-sebastian.webp" alt="" width="220" height="110" loading="lazy"><strong data-tr="Kişisel akış" data-en="Personal feed" data-ru="Личная лента">Kişisel akış</strong><small data-tr="Menüde favorilerini keşfet" data-en="Discover favorites in the menu" data-ru="Находи любимое в меню">Menüde favorilerini keşfet</small></a>
+    </nav>
+    <aside class="notice" data-tr="Sipariş taslağı menüde hazırlanır; ödeme ve kafeye otomatik gönderim bu sürümde yoktur." data-en="Prepare your order draft in the menu; payment and automatic delivery to the café are not available in this version." data-ru="Черновик заказа оформляется в меню. Оплаты и автоматической отправки в кафе пока нет.">Sipariş taslağı menüde hazırlanır; ödeme ve kafeye otomatik gönderim bu sürümde yoktur.</aside>
+    <p id="mode" class="mode" role="status" data-tr="Web önizleme" data-en="Web preview" data-ru="Веб-предпросмотр">Web önizleme</p>
+  </main>
+  <footer><a href="../" data-route="home" data-tr="Kafeye dön" data-en="Visit café website" data-ru="На сайт кофейни">Kafeye dön</a></footer>
+</body>
+</html>
