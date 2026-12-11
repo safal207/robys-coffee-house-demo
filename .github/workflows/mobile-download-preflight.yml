@@ -1,0 +1,41 @@
+name: Mobile download page preflight
+on:
+  push:
+    branches: [mobile/site-download-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify authored integrity manifest
+        run: npm run verify:integrity
+      - name: Run existing project acceptance checks
+        run: npm run check
+      - name: Run existing security gate
+        run: npm run verify:security
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify download page and capture mobile evidence
+        run: |
+          python3 -m http.server 8080 > /tmp/robys-mobile-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/app-download.html >/dev/null && break; sleep 1; done
+          node scripts/test-mobile-download-page.mjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: robys-download-page-evidence
+          path: .artifacts/mobile-download-page/
+          if-no-files-found: warn
