@@ -53,3 +53,42 @@ body { padding-bottom: calc(108px + env(safe-area-inset-bottom) + var(--tg-conte
 #order-panel, #account-title { scroll-margin-top: 16px; }
 #order-total { font-weight: 750; }
 #order-refresh { padding: 0 12px; }
+
+/* Fluid v0.3 — transform/opacity only, native horizontal scrolling. */
+[data-screen-panel]:not([hidden]) { animation: fluid-enter 160ms ease-out both; }
+@keyframes fluid-enter { from { opacity:.65; transform:translateY(5px); } to { opacity:1; transform:none; } }
+.fluid-search { display:grid; gap:5px; font-size:.85rem; }
+.fluid-search input, #sheet-variant { font:inherit; min-height:46px; width:100%; padding:10px; border:1px solid #ae794280; border-radius:12px; background:transparent; color:inherit; }
+.fluid-categories { display:flex; gap:8px; overflow-x:auto; padding:12px 2px; scroll-snap-type:x proximity; }
+.fluid-chip { flex:none; padding:0 12px; scroll-snap-align:start; border-color:#ae794280; }
+.fluid-products { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.fluid-card { display:flex; flex-direction:column; text-align:start; align-items:stretch; overflow:hidden; padding:0 0 10px; gap:7px; border:1px solid #ae794255; border-radius:18px; background:#ae79420d; touch-action:manipulation; transition:transform 140ms ease-out; }
+.fluid-card:active { transform:scale(.97); }
+.fluid-card img { width:100%; height:auto; aspect-ratio:4/3; object-fit:cover; background:#ae794220; }
+.fluid-card strong,.fluid-card span { padding:0 10px; overflow-wrap:anywhere; }
+.fluid-card strong { font-size:.92rem; } .fluid-card span { font-weight:700; font-size:.9rem; }
+#fluid-more { display:block; margin:16px auto; padding:0 14px; }
+.sheet-open { overflow:hidden; }
+.product-sheet { position:fixed; inset:auto 0 0; margin:0 auto; padding:0; border:0; border-radius:24px 24px 0 0; width:min(100%,520px); max-width:100%; max-height:88dvh; overflow:auto; background:#f8f2e9; color:#38281f; }
+:root[data-theme="dark"] .product-sheet { background:#201918; color:#f6e8d8; }
+.product-sheet[open] { animation:sheet-in 180ms ease-out both; }
+.product-sheet::backdrop { background:#0008; }
+@keyframes sheet-in { from { transform:translateY(100%); } to { transform:none; } }
+.sheet-inner { padding:10px 18px max(20px,env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px)); }
+.sheet-handle { display:flex; width:100%; justify-content:space-between; align-items:center; border:0; touch-action:none; font-size:1.6rem; }
+.sheet-handle span { height:4px; width:40px; margin-left:calc(50% - 20px); border-radius:4px; background:currentColor; opacity:.4; }
+#sheet-image { width:100%; height:auto; max-height:34dvh; object-fit:cover; border-radius:16px; }
+#sheet-variant-label { display:grid; gap:6px; }
+.sheet-quantity,.fluid-stepper { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.sheet-quantity { margin:14px 0; } #sheet-add { width:100%; justify-content:space-between; gap:10px; }
+.fluid-cart-row { display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:1px solid #ae794255; padding:12px 0; }
+.fluid-cart-row strong { min-width:0; overflow-wrap:anywhere; }
+.fluid-stepper { flex:none; gap:6px; }
+.cart-shortcut { position:fixed; z-index:3; bottom:calc(78px + max(env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px))); left:50%; transform:translateX(-50%); width:min(calc(100% - 32px),488px); min-height:48px; display:flex; align-items:center; gap:10px; padding:12px 16px; border-radius:16px; background:#79513b; color:white; box-shadow:0 3px 12px #0002; }
+#fluid-short-total { margin-left:auto; }
+.cart-bump { animation:cart-bump 180ms ease-out; }
+@keyframes cart-bump { 50% { transform:translateX(-50%) scale(1.035); } }
+body { padding-bottom:calc(158px + max(env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px))); }
+.fluid-status { font-size:.85rem; }
+button:disabled { opacity:.55; cursor:default; }
+@media (prefers-reduced-motion: reduce) { [data-screen-panel]:not([hidden]),.product-sheet[open],.cart-bump { animation:none; } .fluid-card { transition:none; } .fluid-card:active { transform:none; } }

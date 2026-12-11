@@ -1,3 +1,4 @@
+import { createFluidUI } from "./fluid.js";
 import { createCheckout } from "./checkout.js";
 const allowed = new Set(["tr", "en", "ru"]);
 const routes = Object.freeze({ feed: "../menu-feed.html?view=feed", list: "../menu.html?view=list", grid: "../menu-grid.html?view=grid", smart: "../smart-choice/", home: "../" });
@@ -25,6 +26,7 @@ function start() {
   const renderAuth = () => { authStatus.textContent = statusCopy[language][authState]; authButton.hidden = !embedded || !tg.initData || authState === 1; authButton.disabled = pending; checkout?.render(); };
   checkout = createCheckout({ getLanguage: () => language, isAuthenticated: () => authState === 1,
     onAuthExpired: () => { authState = 2; renderAuth(); } });
+  const fluid = createFluidUI({ getLanguage: () => language, telegram: embedded ? tg : null });
   const theme = () => { document.documentElement.dataset.theme = embedded && tg.colorScheme === "dark" ? "dark" : "light"; };
   function render() {
     document.documentElement.lang = language;
@@ -33,6 +35,7 @@ function start() {
     for (const link of document.querySelectorAll("[data-route]")) link.href = routeFor(link.dataset.route, language, location.href);
     if (embedded) document.querySelector("#mode").textContent = modeCopy[language];
     renderAuth();
+    fluid.renderLanguage();
   }
   for (const button of document.querySelectorAll("[data-lang]")) button.addEventListener("click", () => {
     language = chooseLanguage(button.dataset.lang, null, null);
