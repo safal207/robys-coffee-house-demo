@@ -1,0 +1,97 @@
+name: Robys public Android release
+on:
+  push:
+    tags: ['robys-mobile-v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/mobile-android-apk.yml
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: robys-android-test-apk
+          path: unsigned
+      - name: Sign with owner-managed release key
+        env:
+          KEYSTORE_B64: ${{ secrets.ROBYS_ANDROID_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ROBYS_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ROBYS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ROBYS_ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for n in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!n}" ]]; then echo "::error::Missing owner-managed Android signing credentials"; exit 1; fi
+          done
+          (cd unsigned && sha256sum -c SHA256SUMS)
+          ks=$(mktemp)
+          chmod 600 "$ks"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ks"
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          mkdir -p signed
+          "$signer" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out signed/robys-test.apk unsigned/robys-test.apk
+          "$signer" verify --verbose --print-certs signed/robys-test.apk | tee signed/signature.txt
+          if grep -qi 'CN=Android Debug' signed/signature.txt; then echo "::error::Debug signing is forbidden for public release"; exit 1; fi
+          (cd signed && sha256sum robys-test.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: robys-mobile-signed-apk
+          path: signed/
+          if-no-files-found: error
+  acceptance:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: robys-mobile-signed-apk
+          path: apk
+      - run: cd apk && sha256sum -c SHA256SUMS
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 qa-mobile/emulator-smoke.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: robys-public-release-evidence
+          path: evidence/
+  publish:
+    needs: acceptance
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: robys-mobile-signed-apk
+          path: apk
+      - name: Publish tested APK as a public beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd apk
+          sha256sum -c SHA256SUMS
+          mv robys-test.apk Robys-Coffee-House.apk
+          sha256sum Robys-Coffee-House.apk > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" Robys-Coffee-House.apk SHA256SUMS signature.txt --verify-tag --prerelease --title "Roby's Coffee House Android ${GITHUB_REF_NAME#robys-mobile-}" --notes "Public Android beta. Signed with the owner-managed key. Emulator smoke checks passed. Orders and payment are confirmed at the café. iOS is not included."
