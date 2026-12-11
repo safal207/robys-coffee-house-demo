@@ -38,8 +38,18 @@
       <a href="../menu-feed.html?view=feed" data-route="feed"><img src="../src/products/sets-v1/iced-san-sebastian.webp" alt="" width="220" height="110" loading="lazy"><strong data-tr="Kişisel akış" data-en="Personal feed" data-ru="Личная лента">Kişisel akış</strong><small data-tr="Menüde favorilerini keşfet" data-en="Discover favorites in the menu" data-ru="Находи любимое в меню">Menüde favorilerini keşfet</small></a>
     </nav>
     <aside class="notice" data-tr="Sipariş taslağı menüde hazırlanır; ödeme ve kafeye otomatik gönderim bu sürümde yoktur." data-en="Prepare your order draft in the menu; payment and automatic delivery to the café are not available in this version." data-ru="Черновик заказа оформляется в меню. Оплаты и автоматической отправки в кафе пока нет.">Sipariş taslağı menüde hazırlanır; ödeme ve kafeye otomatik gönderim bu sürümde yoktur.</aside>
+    <section class="account" aria-labelledby="account-title">
+      <h2 id="account-title" data-tr="Telegram hesabı" data-en="Telegram account" data-ru="Аккаунт Telegram">Telegram hesabı</h2>
+      <button type="button" class="cta" id="auth-button" hidden data-tr="Giriş yap" data-en="Sign in" data-ru="Войти">Giriş yap</button>
+      <p class="mode" id="auth-status" role="status" aria-live="polite"></p>
+    </section>
     <p id="mode" class="mode" role="status" data-tr="Web önizleme" data-en="Web preview" data-ru="Веб-предпросмотр">Web önizleme</p>
   </main>
-  <footer><a href="../" data-route="home" data-tr="Kafeye dön" data-en="Visit café website" data-ru="На сайт кофейни">Kafeye dön</a></footer>
+  <footer class="dock" aria-label="Roby’s">
+    <a href="./" aria-current="page"><span aria-hidden="true">⌂</span><strong data-tr="Ana sayfa" data-en="Home" data-ru="Главная">Ana sayfa</strong></a>
+    <a href="../menu-feed.html?view=feed" data-route="feed"><span aria-hidden="true">▦</span><strong data-tr="Menü" data-en="Menu" data-ru="Меню">Menü</strong></a>
+    <a href="../smart-choice/" data-route="smart"><span aria-hidden="true">✦</span><strong data-tr="Keşfet" data-en="Discover" data-ru="Подбор">Keşfet</strong></a>
+    <a href="#account-title"><span aria-hidden="true">◎</span><strong data-tr="Hesap" data-en="Account" data-ru="Профиль">Hesap</strong></a>
+  </footer>
 </body>
 </html>

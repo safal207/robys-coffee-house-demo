@@ -7,6 +7,8 @@ import { decodeOrderTicket, quoteOrderTicket, OrderTicketError } from "../src/or
 import { CounterError, openCounterStore, provisionUser } from "./store.mjs";
 import { csrfForSession, digest, equalSecret, normalizeUsername, randomSecret, validSecret, verifyPassword } from "./auth.mjs";
 
+import { createTelegramAuth } from "./telegram-auth.mjs";
+
 export { provisionUser };
 const PREFIX = "/api/counter";
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
@@ -59,7 +61,8 @@ function readJson(request, limit = 8192) {
 
 export function createCounterServer({ dbPath, rootDir = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
   host = "127.0.0.1", secureCookies = !LOOPBACK.has(host), publicOrigin, healthcheckHost, now = Date.now,
-  sessionTtlMs = 8 * 60 * 60 * 1000, rateLimits = {} } = {}) {
+  sessionTtlMs = 8 * 60 * 60 * 1000, rateLimits = {}, telegramBotToken, telegramIdentityKey } = {}) {
+  const telegram = createTelegramAuth({ botToken: telegramBotToken, identityKey: telegramIdentityKey, now });
   const loopback = LOOPBACK.has(host);
   if (healthcheckHost !== undefined && !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/i.test(healthcheckHost)) throw new Error("Invalid healthcheck host");
   if (!secureCookies && !loopback) throw new Error("Insecure cookies are allowed only on an explicit loopback host");
@@ -83,6 +86,15 @@ export function createCounterServer({ dbPath, rootDir = resolve(dirname(fileURLT
   for (const asset of PUBLIC_ASSETS) staticFiles.set(`/counter/${asset}`, resolve(root, "counter/public", asset));
   const store = openCounterStore(dbPath ?? resolve(root, "counter/data/counter.sqlite"));
   const cookieName = secureCookies ? "__Host-roby-counter-session" : "roby-counter-session";
+  const telegramCookie = secureCookies ? "__Host-robys-telegram" : "robys-telegram";
+  const telegramLimit = rateLimiter({ max: 12, ...rateLimits.telegram }, now);
+  const telegramCookieValue = (token, maxAge) => `${telegramCookie}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secureCookies ? "; Secure" : ""}`;
+  function telegramPrincipal(request) {
+    const values = (request.headers.cookie ?? "").split(";").map(value => value.trim()).filter(value => value.startsWith(telegramCookie + "="));
+    const principal = values.length === 1 ? telegram?.principal(values[0].slice(telegramCookie.length + 1)) : null;
+    if (!principal) fail(401, "telegram_unauthorized");
+    return principal;
+  }
   const apiLimit = rateLimiter({ max: 1200, ...rateLimits.api }, now);
   const readLimit = rateLimiter({ max: 90, ...rateLimits.read }, now);
   const loginLimit = rateLimiter({ max: 8, ...rateLimits.login }, now);
@@ -117,6 +129,48 @@ export function createCounterServer({ dbPath, rootDir = resolve(dirname(fileURLT
     }
     if (request.headers["sec-fetch-site"] === "cross-site") { apiLimit(ip); fail(403, "invalid_origin"); }
     const path = url.pathname.slice(PREFIX.length);
+    if (path.startsWith("/telegram/")) {
+      if (!telegram) fail(404, "not_found");
+      apiLimit(ip);
+      if (request.method === "GET") {
+        if (path === "/telegram/session") { telegramPrincipal(request); return json(response, 200, { authenticated: true }); }
+        const match = path.match(/^\\/telegram\\/orders\\/([A-Za-z0-9_-]{32})$/);
+        if (!match) fail(404, "not_found");
+        const principal = telegramPrincipal(request);
+        readLimit(principal);
+        return json(response, 200, { order: store.readOrder(match[1], { guestKey: telegram.orderKey(principal), language }) });
+      }
+      if (request.method !== "POST") fail(405, "method_not_allowed");
+      if (request.headers.origin !== origin) fail(403, "invalid_origin");
+      if (path === "/telegram/session") {
+        telegramLimit(ip);
+        const body = await readJson(request);
+        if (!exactKeys(body, ["initData"])) fail(400, "invalid_request");
+        const token = telegram.login(body.initData);
+        if (!token) fail(401, "telegram_unauthorized");
+        response.setHeader("Set-Cookie", telegramCookieValue(token, telegram.ttlSeconds));
+        return json(response, 200, { authenticated: true });
+      }
+      if (path === "/telegram/logout") {
+        const body = await readJson(request);
+        if (!exactKeys(body, [])) fail(400, "invalid_request");
+        response.setHeader("Set-Cookie", telegramCookieValue("", 0));
+        return json(response, 204);
+      }
+      if (path === "/telegram/orders") {
+        createLimit(ip);
+        const principal = telegramPrincipal(request);
+        const body = await readJson(request);
+        if (!exactKeys(body, ["ticketPayload"])) fail(400, "invalid_request");
+        let ticket;
+        try { ({ ticket } = decodeOrderTicket(body.ticketPayload)); }
+        catch (error) { if (error instanceof OrderTicketError) fail(400, "invalid_ticket"); throw error; }
+        const quotes = Object.fromEntries([...LANGUAGES].map(lang => [lang, quoteOrderTicket(ticket, lang)]));
+        const result = store.createOrder({ ticket, guestKey: telegram.orderKey(principal), quotes, language, now: now() });
+        return json(response, result.created ? 201 : 200, { order: result.order });
+      }
+      fail(404, "not_found");
+    }
     const orderRead = request.method === "GET" && path.match(/^\/orders\/([A-Za-z0-9_-]{32})$/);
     let pollingAuth, pollingOrder, pollingToken;
     // Valid polling has its own session/capability budget. A café LAN or an
@@ -278,7 +332,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const host = process.env.COUNTER_HOST ?? "127.0.0.1";
   const port = Number(process.env.COUNTER_PORT ?? 8787);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid COUNTER_PORT");
-  const server = createCounterServer({ host, dbPath: process.env.COUNTER_DB, publicOrigin: process.env.COUNTER_PUBLIC_ORIGIN });
+  const server = createCounterServer({ host, dbPath: process.env.COUNTER_DB, publicOrigin: process.env.COUNTER_PUBLIC_ORIGIN,
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN, telegramIdentityKey: process.env.TELEGRAM_IDENTITY_KEY });
   server.listen(port, host, () => console.log(`Local counter ready on ${host}:${port}`));
   const stop = () => server.close(() => { process.exitCode = 0; });
   process.once("SIGINT", stop);

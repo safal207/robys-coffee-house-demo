@@ -36,7 +36,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     process.setgid(1000);
     process.setuid(1000);
   }
-  const server = createCounterServer(config);
+  const server = createCounterServer({ ...config, telegramBotToken: process.env.TELEGRAM_BOT_TOKEN,
+    telegramIdentityKey: process.env.TELEGRAM_IDENTITY_KEY });
   server.listen(config.port, config.host, () => console.log(`Counter ready at ${config.publicOrigin}`));
   let stopping = false;
   const stop = () => {
