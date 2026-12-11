@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chooseLanguage, routeFor } from "../telegram/app.js";base64," + Buffer.from(source).toString("base64"));
+import { chooseLanguage, routeFor } from "../telegram/app.js";
 const base = "https://example.test/robys/telegram/";
 test("language precedence and fallback", () => {
   assert.equal(chooseLanguage("ru", "tr", "en-US"), "ru");

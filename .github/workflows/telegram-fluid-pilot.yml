@@ -1,0 +1,40 @@
+name: Telegram Fluid pilot QA
+on:
+  push:
+    branches: [feat/telegram-mini-app-v1]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'telegram/**'
+      - 'scripts/test-telegram*'
+      - 'counter/telegram-auth.mjs'
+      - '.github/workflows/telegram-fluid-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  fluid:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Unit and counter contracts
+        run: |
+          node --test scripts/test-telegram-mini-app.mjs
+          npm run test:counter
+      - name: Browser prerequisites
+        run: npx playwright install --with-deps chromium
+      - name: Fluid mobile browser scenarios
+        run: node scripts/test-telegram-fluid-e2e.mjs
+      - name: Repository acceptance checks
+        run: |
+          npm run check
+          npm run verify:security
+      - name: Integrity
+        run: npm run verify:integrity
