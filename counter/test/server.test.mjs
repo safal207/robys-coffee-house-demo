@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHmac } from "node:crypto";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, sep } from "node:path";
@@ -597,4 +597,57 @@ test("both roles retain the oldest 200 active orders and only the latest 30 issu
   assert(!aged.some(order => order.id === issued[5].id));
   assert.equal((await f.api(`/orders/${issued[5].id}`, { auth: renewed })).body.order.status, "issued");
   assert.equal((await f.api(`/orders/${first.order.id}`, { guestKey: first.guestKey })).body.order.status, "issued");
+});
+
+test("Telegram customer HTTP adapter is isolated, idempotent and uses the existing staff workflow", async t => {
+  const token = "123456:example_test_only_abcdefghijklmnopqrstuvwxyz";
+  let time = Date.now();
+  const f = await fixture(t, { telegramBotToken: token, telegramIdentityKey: randomBytes(32).toString("hex"), now: () => time });
+  function proof(id) {
+    const values = { auth_date: String(Math.floor(time / 1000)), user: JSON.stringify({ id }) };
+    const key = createHmac("sha256", "WebAppData").update(token).digest();
+    const hash = createHmac("sha256", key).update(Object.keys(values).sort().map(k => k + "=" + values[k]).join("\n")).digest("hex");
+    return new URLSearchParams({ ...values, hash }).toString();
+  }
+  async function signIn(id) {
+    const response = await f.api("/telegram/session", { method: "POST", body: { initData: proof(id) } });
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, { authenticated: true });
+    assert.match(response.headers.get("set-cookie"), /HttpOnly; SameSite=Strict/);
+    return { Cookie: response.headers.get("set-cookie").split(";")[0] };
+  }
+  const ticket = makeTicket(), body = { ticketPayload: encodeOrderTicket(ticket, "ru") };
+  assert.equal((await f.api("/telegram/orders?lang=ru", { method: "POST", body })).status, 401);
+  assert.equal((await f.api("/telegram/session", { method: "POST", body: { initData: "fake" } })).status, 401);
+  assert.equal((await f.api("/telegram/session", { method: "POST", body: { initData: proof(1) }, headers: { Origin: "https://evil.test" } })).status, 403);
+  const a = await signIn(111), b = await signIn(222);
+  assert.equal((await f.api("/telegram/session", { headers: a })).status, 200);
+  assert.equal((await f.api("/queue", { headers: a })).status, 401);
+  const created = await f.api("/telegram/orders?lang=ru", { method: "POST", headers: a, body });
+  assert.equal(created.status, 201);
+  const order = created.body.order;
+  assert.equal(order.totalMinor, quoteOrderTicket(ticket, "ru").totalMinor);
+  assert.equal(order.status, "awaiting_payment");
+  assert.deepEqual(Object.keys(created.body), ["order"]);
+  const retry = await f.api("/telegram/orders?lang=ru", { method: "POST", headers: a, body });
+  assert.equal(retry.status, 200); assert.equal(retry.body.order.id, order.id);
+  assert.equal((await f.api("/telegram/orders?lang=ru", { method: "POST", headers: b, body })).status, 409);
+  assert.equal((await f.api("/telegram/orders/" + order.id, { headers: b })).status, 404);
+  assert.equal((await f.api("/telegram/orders/" + order.id, { headers: a })).status, 200);
+  assert.equal((await f.api("/orders/" + order.id)).status, 404);
+  assert.equal((await f.api("/orders/" + order.id + "/pay", { method: "POST", headers: a, body: { version: order.version } })).status, 401);
+  const cashier = await f.login("cashier");
+  assert.ok((await f.api("/queue", { auth: cashier })).body.orders.some(o => o.id === order.id));
+  const paid = await f.api("/orders/" + order.id + "/pay", { method: "POST", auth: cashier, body: { version: order.version } });
+  assert.equal(paid.body.order.status, "preparing");
+  assert.equal((await f.api("/telegram/orders/" + order.id, { headers: a })).body.order.status, "preparing");
+  time += 900001;
+  assert.equal((await f.api("/telegram/session", { headers: a })).status, 401);
+  const renewed = await signIn(111);
+  assert.equal((await f.api("/telegram/orders/" + order.id, { headers: renewed })).body.order.status, "preparing");
+});
+test("Telegram endpoints are absent without explicit credentials", async t => {
+  const f = await fixture(t);
+  assert.equal((await f.api("/telegram/session")).status, 404);
+  assert.equal((await f.api("/telegram/orders", { method: "POST", body: {} })).status, 404);
 });

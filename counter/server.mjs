@@ -131,15 +131,16 @@ export function createCounterServer({ dbPath, rootDir = resolve(dirname(fileURLT
     const path = url.pathname.slice(PREFIX.length);
     if (path.startsWith("/telegram/")) {
       if (!telegram) fail(404, "not_found");
-      apiLimit(ip);
       if (request.method === "GET") {
-        if (path === "/telegram/session") { telegramPrincipal(request); return json(response, 200, { authenticated: true }); }
-        const match = path.match(/^\\/telegram\\/orders\\/([A-Za-z0-9_-]{32})$/);
-        if (!match) fail(404, "not_found");
-        const principal = telegramPrincipal(request);
+        let principal;
+        try { principal = telegramPrincipal(request); } catch (error) { apiLimit(ip); throw error; }
         readLimit(principal);
+        if (path === "/telegram/session") return json(response, 200, { authenticated: true });
+        const match = path.match(/^\/telegram\/orders\/([A-Za-z0-9_-]{32})$/);
+        if (!match) fail(404, "not_found");
         return json(response, 200, { order: store.readOrder(match[1], { guestKey: telegram.orderKey(principal), language }) });
       }
+      apiLimit(ip);
       if (request.method !== "POST") fail(405, "method_not_allowed");
       if (request.headers.origin !== origin) fail(403, "invalid_origin");
       if (path === "/telegram/session") {
