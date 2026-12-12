@@ -90,6 +90,8 @@ function setLanguage(next: Lang) {
     // Language selection remains usable when browser history is unavailable.
   }
   translateTree();
+  const download = q<HTMLAnchorElement>("#android-download");
+  if (download) download.hash = next;
 
   qa<HTMLButtonElement>(".lang-button").forEach((button) => {
     const active = button.dataset.lang === next;

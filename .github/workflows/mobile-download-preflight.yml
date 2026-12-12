@@ -20,6 +20,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Verify authored integrity manifest
         run: npm run verify:integrity
+      - name: Ensure the media probe is installed
+        run: node scripts/ensure-lighthouse-ffprobe.mjs
       - name: Run existing project acceptance checks
         run: npm run check
       - name: Run existing security gate
