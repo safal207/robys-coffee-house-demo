@@ -32,6 +32,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Fluid mobile browser scenarios
         run: node scripts/test-telegram-fluid-e2e.mjs
+      - name: Install verified media probe
+        run: node scripts/ensure-lighthouse-ffprobe.mjs
       - name: Repository acceptance checks
         run: |
           npm run check
