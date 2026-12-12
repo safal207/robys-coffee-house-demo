@@ -1637,6 +1637,21 @@ try {
     await page.locator('#menu-pairing-picker[data-ready="true"]').waitFor();
     assert.equal(await page.locator('input[name="menu-dessert"][value="desserts:macaron"]').isChecked(), true);
     assert.deepEqual((await storedOrder(page)).lines, [], "Opening a pair is a preview, not an implicit add");
+    // The trigger can leave the pointer on the very bottom of the next CTA.
+    // The old two-pixel hover lift repeatedly moved the button out from under it.
+    const addPair = page.locator("#menu-add-to-cart");
+    const box = await addPair.boundingBox();
+    assert.ok(box);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 1);
+    const positions = await addPair.evaluate(async button => {
+      const tops = [];
+      for (let frame = 0; frame < 8; frame++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        tops.push(button.getBoundingClientRect().top);
+      }
+      return tops;
+    });
+    assert.equal(new Set(positions).size, 1, "Pair action stays still at the hover boundary");
     await page.locator("#menu-add-to-cart").click();
     await page.locator("#menu-cart-dialog[open]").waitFor();
     assert.deepEqual((await storedOrder(page)).lines, [{ id: "desserts:macaron", quantity: 1 }, { id: "refreshers:cool-lime", quantity: 1 }]);
