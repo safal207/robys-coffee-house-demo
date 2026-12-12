@@ -1,34 +1,29 @@
-# Roby's Coffee House — kısa sunum mesajı
+# Roby's Coffee House — dijital menü denemesi
 
 ## İlk mesaj
 
-Merhaba! Roby's Coffee House için küçük bir dijital menü demosu hazırladım. Menü telefonda hızlı açılıyor, Türkçe / İngilizce / Rusça çalışıyor ve QR kod ile masadan veya kasadan erişilebiliyor.
+Merhaba! Roby’s için hazırladığım fotoğraflı menüyü kasada birlikte deneyebilir miyiz? Misafirler Türkçe, İngilizce veya Rusça seçim yapıp sepetlerini kasada Türkçe gösterebiliyor. Sipariş otomatik iletilmiyor. Ödeme kasada yapılıyor.
 
-Bu sürümde rezervasyon, sepet veya online sipariş yok. Amaç mevcut menüyü misafirlere daha temiz, hızlı ve anlaşılır göstermek.
+İlk deneme için iki öneri var. Menüdeki fiyatlar şöyle görünüyor.
 
-Canlı demo:
-https://safal207.github.io/robys-coffee-house-demo/
+- Cool Lime (190 ₺) + Makaron (30 ₺) = 220 ₺
+- Buzlu Caffè Latte (180 ₺) + San Sebastian (190 ₺) = 370 ₺
 
-Tam menü:
-https://safal207.github.io/robys-coffee-house-demo/menu.html
+Bu dört ürün bugün mevcut mu? Kasadaki fiyatlar aynı mı? Değişen fiyatları ve şu an bulunmayan ürünleri yazmanız yeterli. Her iki öneride de fiyat, ürünlerin normal fiyatlarının toplamı.
 
-Kısa sunum ve QR:
-https://safal207.github.io/robys-coffee-house-demo/docs/owner-pitch.html
+[Fotoğraflı menüyü aç](https://safal207.github.io/robys-coffee-house-demo/menu-feed.html?lang=tr)
 
-Uygun olduğunuzda 5 dakikada göstermek isterim. Beğenirseniz içerik, fiyatlar ve görselleri birlikte netleştirip Roby's için son hâline getirebiliriz.
+## Kasada birlikte kontrol edelim
 
-## Görüşmede vurgulanacak noktalar
+1. [Tam menüdeki](https://safal207.github.io/robys-coffee-house-demo/menu.html?lang=tr) ürünleri, adları ve fiyatları kasayla karşılaştırın. Fark varsa misafirlere açmadan önce düzeltelim.
+2. İngilizce veya Rusça menüden bir eşleşme seçin. Sepette iki ürünü de kontrol edin. Bir ürünü çıkarıp tekrar ekleyin.
+3. Türkçe kasa ekranındaki ürünleri, adetleri ve toplamı kasayla karşılaştırın. Bu deneme için satış kaydı açmayın.
 
-- Menü üç dilde çalışıyor: TR / EN / RU.
-- 7 kategori ve 61 ürün hızlıca aranabiliyor.
-- Telefon, tablet ve bilgisayarda uyumlu.
-- QR kod masaya, kasaya veya basılı menüye eklenebilir.
-- Google Maps ve Instagram bağlantıları hazır.
-- Şimdilik rezervasyon ve online sipariş eklenmedi.
-- Menü ve fiyatlar işletme onayından sonra kolayca güncellenebilir.
+## Denemeyi nasıl değerlendirelim?
 
-## Görüşmede sorulacak üç soru
+Aynı gün ve saat aralığındaki benzer vardiyaları menü kullanıma açılmadan önce ve sonra karşılaştıralım. Kasadan yalnızca toplu sayılar yeterli.
 
-1. Menüde veya fiyatlarda güncellenmesi gereken bir şey var mı?
-2. Hangi ürünleri fotoğraflarla öne çıkarmak istersiniz?
-3. QR kodu masa, kasa ve paketlerin hangilerinde kullanmak istersiniz?
+- İçecekli fişlerde tatlı oranı = Hem içecek hem tatlı içeren ödenmiş fiş sayısı / İçecek içeren ödenmiş fiş sayısı
+- Ortalama fiş tutarı = Ödenmiş fişlerin toplam tutarı / Ödenmiş fiş sayısı
+
+İptalleri ayrı sayalım. Stok tükenmesi veya fiyat değişikliği varsa not edelim. Menüdeki tıklamaları satış olarak saymayalım.
