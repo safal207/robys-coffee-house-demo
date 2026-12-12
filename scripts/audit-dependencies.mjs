@@ -126,6 +126,14 @@ function templateMatches(source, template) {
 
 const htmlRoots = allFiles.filter((path) => /\.html?$/i.test(path));
 const buildRoots = ["src/app.ts"].filter((path) => fileSet.has(path));
+// Only the Expo entry copied into a real Android prebuild is a native root.
+// An unused sibling module or a detached entry must still fail the audit.
+const apkWorkflow = ".github/workflows/mobile-android-apk.yml";
+if (fileSet.has("mobile-app/App.js") && fileSet.has(apkWorkflow)) {
+  const commands = readFileSync(join(ROOT, apkWorkflow), "utf8").split(/\r?\n/).map(line => line.trim());
+  if (commands.includes("cp mobile-app/App.js android-build/App.js") &&
+      commands.includes("npx expo prebuild --platform android --no-install")) buildRoots.push("mobile-app/App.js");
+}
 // Backend entry points are reachable through their actual npm start commands,
 // not through browser HTML. Detached server files remain detectable as orphans.
 const packageScripts = fileSet.has("package.json") ? JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts ?? {} : {};

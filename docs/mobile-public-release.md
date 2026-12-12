@@ -1,6 +1,6 @@
 # Public Android APK distribution
 
-The existing emulator acceptance workflow is the development gate. Do not tag a release before it passes and the customer cart and cashier QR are verified. No APK signed by the standard Android debug key may be distributed to customers.
+The existing emulator acceptance workflow is the development gate. Do not tag a release before it passes and the customer cart, reload persistence, amount and Turkish cashier display are verified. The published menu uses a display-only order. Do not promise QR checkout, automatic submission or online payment. No APK signed by the standard Android debug key may be distributed to customers.
 
 The owner generates and securely backs up a dedicated Android release keystore (do not commit it, send it in chat, or publish it). In GitHub Settings → Secrets and variables → Actions, configure:
 - ROBYS_ANDROID_KEYSTORE_B64 (base64 of the keystore)

@@ -29,6 +29,16 @@ function check(name, files, expectedOrphans, expectedBuildEdges = []) {
   }
 }
 
+const expoEntry = { "mobile-app/App.js": "export default function App() {}" };
+const apkBuild = ".github/workflows/mobile-android-apk.yml";
+check("Expo prebuild reaches only the copied entry", {
+  ...expoEntry, "mobile-app/unreferenced.js": "export {};",
+  [apkBuild]: "  cp mobile-app/App.js android-build/App.js\n  npx expo prebuild --platform android --no-install"
+}, ["mobile-app/unreferenced.js"]);
+check("A commented-out Expo copy leaves a detached entry", {
+  ...expoEntry, [apkBuild]: "# cp mobile-app/App.js android-build/App.js\nnpx expo prebuild --platform android --no-install"
+}, ["mobile-app/App.js"]);
+
 for (const name of ["conversion", "menu-app"]) {
   check(`${name}: reached output links readable input`, {
     "index.html": `<script type="module" src="${name}.js?v=fixture"></script>`,
