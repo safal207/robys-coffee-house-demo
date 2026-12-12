@@ -8,6 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://telegram.org/js/telegram-web-app.js; style-src 'self'; img-src 'self' data:; connect-src 'self'; media-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types robys-pwa">
   <title>Roby's Coffee House · Mini App</title>
   <link rel="icon" href="../icon.svg">
+  <link rel="stylesheet" href="../order-checkout.css">
   <link rel="stylesheet" href="app.css">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script type="module" src="app.js"></script>
@@ -24,36 +25,27 @@
     </header>
     <section data-screen-panel="home">
     <section class="hero">
-      <img src="../src/robys-hero-poster.jpg" alt="" width="720" height="420" fetchpriority="high">
+      <img src="../src/products/menu-v1/hot-coffee--caffe-latte.webp" alt="" width="720" height="420" fetchpriority="high">
       <div class="hero-copy">
         <p class="eyebrow">GAZİPAŞA · ROBY'S</p>
-        <h1 data-tr="Kendine güzel bir an seç" data-en="Find your perfect moment" data-ru="Выбери свой момент удовольствия">Kendine güzel bir an seç</h1>
+        <h1 data-tr="Bugün hangi kahve?" data-en="What’s your coffee today?" data-ru="Какой кофе сегодня?">Bugün hangi kahve?</h1>
         <a class="cta" id="menu-link" href="../menu-feed.html?view=feed" data-route="feed" data-screen="menu" data-tr="Menüyü keşfet" data-en="Explore the menu" data-ru="Открыть меню">Menüyü keşfet</a>
       </div>
     </section>
-    <h2 data-tr="Bugün ne istersin?" data-en="What are you craving?" data-ru="Чего хочется сегодня?">Bugün ne istersin?</h2>
-    <nav class="tiles" aria-label="Roby's">
-      <a href="../menu.html?view=list" data-route="list" data-screen="menu"><span class="tile-symbol" aria-hidden="true">☕</span><strong data-tr="Tüm menü" data-en="Full menu" data-ru="Всё меню">Tüm menü</strong><small data-tr="Kahve, tatlı ve daha fazlası" data-en="Coffee, dessert and more" data-ru="Кофе, десерты и другое">Kahve, tatlı ve daha fazlası</small></a>
-      <a href="../menu-grid.html?view=grid" data-route="grid" data-screen="menu"><span class="tile-symbol" aria-hidden="true">▦</span><strong data-tr="Fotoğraflar" data-en="Photo menu" data-ru="Фотоменю">Fotoğraflar</strong><small data-tr="Görerek seç" data-en="Choose by photo" data-ru="Выбирай по фото">Görerek seç</small></a>
-      <a href="../smart-choice/" data-route="smart" data-screen="smart"><img src="../src/products/sets-v1/cool-lime-macaron.webp" alt="" width="220" height="110" loading="lazy"><strong data-tr="Akıllı seçim" data-en="Smart Choice" data-ru="Умный выбор">Akıllı seçim</strong><small data-tr="Sana uygun lezzeti bul" data-en="Find your pairing" data-ru="Найди своё сочетание">Sana uygun lezzeti bul</small></a>
-      <a href="../menu-feed.html?view=feed" data-route="feed" data-screen="menu"><img src="../src/products/sets-v1/iced-san-sebastian.webp" alt="" width="220" height="110" loading="lazy"><strong data-tr="Menüyü keşfet" data-en="Explore menu" data-ru="Открыть меню">Menüyü keşfet</strong><small data-tr="Fotoğraflarla seç" data-en="Choose by photo" data-ru="Выбирай по фото">Fotoğraflarla seç</small></a>
-    </nav>
     <section aria-labelledby="pair-title">
-      <h2 id="pair-title" data-tr="İki lezzet, bir an" data-en="Two tastes, one moment" data-ru="Два вкуса, один момент">İki lezzet, bir an</h2>
-      <div class="taste-strip">
-        <a href="../smart-choice/" data-route="smart" data-screen="smart"><img src="../src/products/sets-v1/cool-lime-macaron.webp" width="300" height="180" alt="" loading="lazy"><strong>Cool Lime + Macaron</strong></a>
-        <a href="../smart-choice/" data-route="smart" data-screen="smart"><img src="../src/products/sets-v1/iced-san-sebastian.webp" width="300" height="180" alt="" loading="lazy"><strong>Iced Latte + San Sebastian</strong></a>
-      </div>
+      <h2 id="pair-title" data-tr="Kahve molası için ikililer" data-en="Drink and dessert" data-ru="Напиток и десерт">Kahve molası için ikililer</h2>
+      <div id="featured-pairs" class="featured-pairs"></div>
+      <a class="order-edit" href="../smart-choice/" data-route="smart" data-screen="smart" data-tr="Diğer eşleşmeleri keşfet →" data-en="Explore more pairings →" data-ru="Подобрать другую пару →">Diğer eşleşmeleri keşfet →</a>
     </section>
     <section aria-labelledby="dessert-video-title">
       <h2 id="dessert-video-title" data-tr="Tatlı anlar" data-en="Sweet moments" data-ru="Десертные моменты">Tatlı anlar</h2>
       <div class="taste-strip" id="fluid-stories">
-        <article class="fluid-story"><video id="fluid-dessert-video" controls playsinline preload="none" poster="../src/products/sets-v1/iced-san-sebastian.webp" width="300" height="180" aria-label="Iced Latte + San Sebastian"></video><strong>Iced Latte + San Sebastian</strong><button type="button" data-open-product="desserts:san-sebastian-cheesecake" data-tr="Tatmak istiyorum" data-en="I want to try it" data-ru="Хочу попробовать">Tatmak istiyorum</button></article>
+        <article class="fluid-story"><video id="fluid-dessert-video" controls playsinline preload="none" poster="../src/products/sets-v1/iced-san-sebastian.webp" width="300" height="180" aria-label="Iced Latte + San Sebastian"></video><strong data-tr="Buzlu Latte + San Sebastian" data-en="Iced Latte + San Sebastian" data-ru="Айс-латте + чизкейк Сан-Себастьян">Buzlu Latte + San Sebastian</strong><button type="button" data-open-product="pairing-offers:iced-san-sebastian-pairing" data-tr="Tatmak istiyorum" data-en="I want to try it" data-ru="Хочу попробовать">Tatmak istiyorum</button></article>
         <article class="fluid-story"><img src="../src/products/menu-v1/desserts--almond-tart.webp" loading="lazy" decoding="async" width="300" height="180" alt=""><strong data-tr="Bademli Turta" data-en="Almond Tart" data-ru="Миндальный тарт">Bademli Turta</strong><button type="button" data-open-product="desserts:almond-tart" data-tr="Tatmak istiyorum" data-en="I want to try it" data-ru="Хочу попробовать">Tatmak istiyorum</button></article>
       </div>
     </section>
     <section aria-labelledby="personal-title"><h2 id="personal-title" data-tr="Sana özel" data-en="For you" data-ru="Для тебя">Sana özel</h2><p data-tr="Beğenilerine göre bu cihazda seçilir." data-en="Based on likes on this device." data-ru="Подбор по твоим лайкам на этом устройстве.">Beğenilerine göre bu cihazda seçilir.</p><div id="fluid-personal" class="taste-strip"></div></section>
-    <aside class="notice" data-tr="Sipariş taslağı menüde hazırlanır. Ödeme kasada yapılır; gönderim yalnızca doğrulanmış oturumda ve açık onayla mümkündür." data-en="Build your draft in the menu. Payment is at the counter; submission requires a verified session and explicit confirmation." data-ru="Собери черновик в меню. Оплата на кассе; отправка только с подтверждённой сессией и явным согласием.">Sipariş taslağı menüde hazırlanır. Ödeme kasada yapılır; gönderim yalnızca doğrulanmış oturumda ve açık onayla mümkündür.</aside>
+    <aside class="notice" data-tr="Menüden seç, siparişini kasiyere göster ve kasada öde." data-en="Choose from the menu, show your order to the cashier and pay at the café." data-ru="Выбери в меню, покажи заказ кассиру и оплати в кафе.">Menüden seç, siparişini kasiyere göster ve kasada öde.</aside>
     </section>
     <section data-screen-panel="menu" hidden aria-labelledby="fluid-menu-title">
       <h1 id="fluid-menu-title" tabindex="-1" data-tr="Menü" data-en="Menu" data-ru="Меню">Menü</h1>
@@ -75,8 +67,13 @@
     </section>
     <section data-screen-panel="cart" hidden class="account" id="order-panel" aria-labelledby="order-title">
       <h2 id="order-title" data-tr="Siparişim" data-en="My order" data-ru="Мой заказ">Siparişim</h2>
-      <p data-tr="Sepetini menüde oluştur, burada kontrol et." data-en="Build your cart in the menu, review it here." data-ru="Собери корзину в меню и проверь её здесь.">Sepetini menüde oluştur, burada kontrol et.</p>
+      <p data-tr="Sepetini menüde oluştur, burada kontrol et." data-en="Build your cart in the menu, review it here." data-ru="Проверь состав и сумму заказа.">Sepetini menüde oluştur, burada kontrol et.</p>
       <div id="fluid-cart"></div><p id="fluid-cart-total"></p>
+      <div id="counter-preview" hidden>
+        <button id="show-cashier" type="button" class="cta" data-tr="Siparişi kasiyere göster" data-en="Show order to cashier" data-ru="Показать кассиру">Siparişi kasiyere göster</button>
+        <p class="counter-hint" data-tr="Bu ekran siparişi göndermez. Ödeme kasada." data-en="Nothing is sent. Pay at the counter." data-ru="Заказ не отправляется. Оплата на кассе.">Bu ekran siparişi göndermez. Ödeme kasada.</p>
+        <p id="preview-error" role="alert"></p>
+      </div>
       <a class="order-edit" href="../menu-feed.html?view=feed" data-route="feed" data-screen="menu" data-tr="Menüye git" data-en="Open menu" data-ru="В меню">Menüye git</a>
       <button type="button" class="cta" id="order-review" hidden data-tr="Sepeti kontrol et" data-en="Review cart" data-ru="Проверить корзину">Sepeti kontrol et</button>
       <ul id="order-lines" class="order-lines"></ul><p id="order-total"></p>
@@ -87,6 +84,9 @@
     <p id="mode" class="mode" role="status" data-tr="Web önizleme" data-en="Web preview" data-ru="Веб-предпросмотр">Web önizleme</p>
     <p id="fluid-status" class="fluid-status" role="status" aria-live="polite"></p>
   </main>
+  <dialog id="cashier-preview" class="order-checkout-dialog order-checkout-counter" lang="tr" aria-labelledby="order-checkout-title">
+    <div class="order-checkout-shell"><div class="order-ticket-content"></div></div>
+  </dialog>
   <dialog id="product-sheet" class="product-sheet" aria-labelledby="sheet-name">
     <div class="sheet-inner">
       <button type="button" id="sheet-close" class="sheet-handle" aria-label="Close / Kapat / Закрыть"><span aria-hidden="true"></span>×</button>

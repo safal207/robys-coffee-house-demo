@@ -16,6 +16,61 @@ export function createCheckout({ getLanguage, isAuthenticated, onAuthExpired }) 
   let snapshot, receipt, pending = false, message = "";
   try { const id = sessionStorage.getItem("robys-telegram-last-order"); if (/^[A-Za-z0-9_-]{32}$/.test(id ?? "")) receipt = { id }; } catch {}
   const lang = () => getLanguage();
+  const preview = document.querySelector("#counter-preview");
+  const show = document.querySelector("#show-cashier");
+  const dialog = document.querySelector("#cashier-preview");
+  const content = dialog.querySelector(".order-ticket-content");
+  const error = document.querySelector("#preview-error");
+  let cartSignature, opening = false, revision = 0;
+  function renderPreview() {
+    preview.hidden = !cartSignature || isAuthenticated() || Boolean(receipt);
+    show.disabled = opening || pending;
+  }
+  function updateCart(draft) {
+    const next = draft ? JSON.stringify(draft.groups) : null;
+    if (cartSignature !== next) {
+      revision++;
+      if (dialog.open) dialog.close();
+      error.textContent = "";
+      cartSignature = next;
+      if (snapshot && !receipt) { snapshot = undefined; message = "changed"; render(); }
+    }
+    renderPreview();
+  }
+  dialog.addEventListener("close", () => {
+    document.body.classList.remove("order-checkout-open");
+    content.replaceChildren();
+    if (!preview.hidden) show.focus({preventScroll:true});
+  });
+  // This is a local handoff only. The hosted counter may be enabled, so never
+  // invoke the guest redirect or submit an order from the preview button.
+  show.addEventListener("click", async () => {
+    if (opening || pending || preview.hidden || !cartSignature) return;
+    opening = true;
+    const start = revision;
+    error.textContent = "";
+    renderPreview();
+    try {
+      const {renderTicketContent} = await import("../order-checkout.js");
+      const draft = await readLatestStoredOrderDraft(ids);
+      if (revision !== start || preview.hidden || preview.closest("[hidden]")) return;
+      if (getOrderStorageState().legacyConflict || JSON.stringify(draft.groups) !== cartSignature) {
+        error.textContent = label("changed"); return;
+      }
+      const ticket = getOrCreateOrderTicket(draft, { storage });
+      renderTicketContent(content, ticket, "tr", {counterDisplay:true});
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "order-checkout-close";
+      close.textContent = "×";
+      close.setAttribute("aria-label", "Kapat");
+      close.addEventListener("click", () => dialog.close());
+      content.querySelector(".order-counter-summary").append(close);
+      dialog.showModal();
+      document.body.classList.add("order-checkout-open");
+    } catch { error.textContent = label("failed"); }
+    finally { opening = false; renderPreview(); }
+  });
   const label = key => copy[lang()][key] ?? "";
   const money = n => new Intl.NumberFormat(lang() === "tr" ? "tr-TR" : lang() === "ru" ? "ru-RU" : "en-GB", { style:"currency",currency:"TRY" }).format(n/100);
   const current = async () => {
@@ -25,6 +80,7 @@ export function createCheckout({ getLanguage, isAuthenticated, onAuthExpired }) 
     return { ticket, quote: quoteOrderTicket(ticket, lang()) };
   };
   function render() {
+    renderPreview();
     const auth = isAuthenticated();
     review.hidden = !auth || Boolean(receipt); send.hidden = !auth || !snapshot || Boolean(receipt); refresh.hidden = !auth || !receipt;
     for (const button of [review,send,refresh]) button.disabled = pending;
@@ -68,7 +124,9 @@ export function createCheckout({ getLanguage, isAuthenticated, onAuthExpired }) 
   }));
   send.addEventListener("click", () => void action(async () => {
     if (!snapshot || receipt) return;
+    const reviewed = snapshot;
     const fresh = await current();
+    if (snapshot !== reviewed) throw new Error("changed");
     if (fresh.ticket.id !== snapshot.ticket.id || fresh.quote.totalMinor !== snapshot.quote.totalMinor) {
       snapshot = fresh; throw new Error("changed");
     }
@@ -77,5 +135,5 @@ export function createCheckout({ getLanguage, isAuthenticated, onAuthExpired }) 
     try { sessionStorage.setItem("robys-telegram-last-order", receipt.id); } catch {}
   }));
   refresh.addEventListener("click", () => void action(async () => { if (receipt) receipt = await request("orders/" + receipt.id); }));
-  return { render };
+  return { render, updateCart };
 }

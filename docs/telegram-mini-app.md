@@ -35,3 +35,9 @@ Run node --test scripts/test-telegram-mini-app.mjs and node scripts/test-telegra
 
 ## Fluid v0.4
 Reuse one existing pairing MP4 with explicit playback and preload=none; the almond tart remains a photograph (no fabricated video). Personal feed uses the existing per-device engagement store and makeMyFeedPlan; no server profile or popularity claim. Quick Smart Choice pairs use the existing PAIRS and canonical cart, with current component prices and an explicit add action. Full five-question Smart Choice remains a separate page. Animation restarts after committed cart mutation, respects reduced motion. E2E prints wall-clock initial-ready, click navigation and committed-add observations plus transfer bytes; not an INP or FPS measurement. Real Telegram device playback, touch gestures and full performance remain unverified. CI now runs the repository ffprobe prerequisite.
+
+## Guest handoff, 12 December
+
+The two featured menu pairs open their own detail sheets. They expand to the priced catalog components only when the current menu-total contract matches. Guest checkout shows a local Turkish ticket with photos. It does not post an order, create a payment or redirect to the hosted guest flow. A verified Telegram session keeps the existing review and explicit submit path. There is still no automatic fresh order after an existing receipt.
+
+Run `node scripts/test-telegram-fluid-e2e.mjs` to reproduce the guest flows. The browser test blocks the external SDK and checks zero order writes. See the [product acceptance notes and captures](qa/telegram-guest-20261212/README.md).

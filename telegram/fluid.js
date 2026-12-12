@@ -1,5 +1,6 @@
 import { createFeedEngagement } from "../src/menu-feed-engagement.js";
 import { makeMyFeedPlan } from "../src/my-feed-policy.js";
+import { promoPairProducts } from "../src/menu-promo-pair.js";
 import { PAIRS } from "../taste-memory-policy.js";
 import { menuCategories } from "../menu-catalog.js";
 import { readLatestStoredOrderDraft, transactStoredOrderDraft, addOrderGroup, updateOrderGroupQuantity, getOrderStorageState } from "../src/order-draft.js";
@@ -25,7 +26,7 @@ export function filterProducts(category, query, language) {
     (!q || Object.values(p.name).some(n => n.toLocaleLowerCase(language).includes(q))));
 }
 const el = (tag, text, cls) => { const n=document.createElement(tag); if(text!==undefined)n.textContent=text; if(cls)n.className=cls; return n; };
-export function createFluidUI({getLanguage, telegram}) {
+export function createFluidUI({getLanguage, telegram, checkout}) {
   const $ = id => document.getElementById(id);
   const lang = () => getLanguage(), t = k => copy[lang()][k], name = p => p?.name?.[lang()] ?? p?.name?.tr ?? "";
   const money = n => new Intl.NumberFormat(lang(),{maximumFractionDigits:2}).format(n/100)+" ₺";
@@ -36,6 +37,8 @@ export function createFluidUI({getLanguage, telegram}) {
   let lastCount=0, lastMessage="", sheetMessage="";
   const engagement = createFeedEngagement({validIds:ids});
   const feedProducts=products.map(p=>({id:p.id,image:p.image,item:p,category:{id:p.category}}));
+  const pairIndex = new Map(feedProducts.map(p=>[p.id,p]));
+  const cashier = $("cashier-preview");
   const words={tr:{like:"Beğen",unlike:"Beğeniyi kaldır",add:"Sepete ekle",pair:"Birlikte güzel"},en:{like:"Like",unlike:"Unlike",add:"Add pairing",pair:"Together"},ru:{like:"Нравится",unlike:"Убрать лайк",add:"Добавить пару",pair:"Вместе вкуснее"}};
   const video=$("fluid-dessert-video");
   video.src="../src/products/sets-v1/iced-san-sebastian-pairing-preview.mp4";
@@ -43,8 +46,10 @@ export function createFluidUI({getLanguage, telegram}) {
   const urlScreen=()=>{const s=new URL(location.href).searchParams.get("screen");return screens.has(s)?s:"home";};
   function show(next,push=false,focus=false) {
     if(!screens.has(next))return;
+    if(cashier.open)cashier.close();
     if(sheet.open)sheet.close();
     screen=next;
+    lastMessage=""; status.textContent="";
     if(next!=="home")video.pause();
     if(next==="home")renderPersonal();
     if(next==="smart")renderPairs();
@@ -61,15 +66,32 @@ export function createFluidUI({getLanguage, telegram}) {
   }
   document.addEventListener("click",e=>{const a=e.target.closest?.("[data-screen]");if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();show(a.dataset.screen,true,true);});
   window.addEventListener("popstate",()=>show(urlScreen(),false,true));
-  safe(()=>telegram?.BackButton?.onClick(()=>{if(sheet.open)sheet.close();else show("home",true,true);}));
+  safe(()=>telegram?.BackButton?.onClick(()=>{if(cashier.open)cashier.close();else if(sheet.open)sheet.close();else show("home",true,true);}));
+  function thumbnail(img,p) {
+    const full="../"+p.image;
+    const base=full.replace("/products/","/products/quick-v1/").replace(/\.webp$/,"");
+    img.loading="lazy";img.decoding="async";img.alt="";img.width=240;img.height=180;
+    img.srcset=base+"-256.webp 1x, "+base+"-512.webp 2x";
+    img.src=full;
+    img.addEventListener("error",()=>{img.removeAttribute("srcset");img.src=full;},{once:true});
+  }
   function renderPersonal(){
+    const featured=$("featured-pairs");
+    featured.replaceChildren();
+    for(const p of products.filter(p=>p.category==="pairing-offers")){
+      const b=el("button",undefined,"fluid-card");
+      b.type="button";b.dataset.openProduct=p.id;
+      const image=el("img");thumbnail(image,p);
+      b.append(image,el("strong",name(p)),el("span",money(Math.round(p.price*100))));
+      featured.append(b);
+    }
     const node=$("fluid-personal");node.replaceChildren();
     const likedIds=new Set(products.filter(p=>engagement.hasLiked(p.id)).map(p=>p.id));
     const viewedIds=new Set(products.filter(p=>engagement.hasSeen(p.id)).map(p=>p.id));
     const views=new Map(products.map(p=>[p.id,engagement.viewCount(p.id)]));
     for(const entry of makeMyFeedPlan({products:feedProducts,likedIds,viewedIds,views,seed:Math.floor(Date.now()/86400000)})){
       const p=index.get(entry.id),b=el("button",undefined,"fluid-card");b.type="button";b.dataset.personalProduct=p.id;
-      const image=el("img");image.src="../"+p.image;image.alt="";image.width=240;image.height=180;image.loading="lazy";image.decoding="async";
+      const image=el("img");thumbnail(image,p);
       b.append(image,el("strong",name(p)),el("span",money(Math.round(p.price*100))));
       b.addEventListener("click",()=>open(p,b));node.append(b);
     }
@@ -80,7 +102,7 @@ export function createFluidUI({getLanguage, telegram}) {
       const ps=[index.get(a),index.get(b)];if(ps.some(p=>!p||p.variants?.length))continue;
       const key=[a,b].sort().join("|");if(used.has(key))continue;used.add(key);
       const row=el("article",undefined,"fluid-pair");const media=el("div",undefined,"fluid-pair-media");
-      for(const p of ps){const img=el("img");img.src="../"+p.image;img.alt=name(p);img.width=240;img.height=180;img.loading="lazy";img.decoding="async";media.append(img);}
+      for(const p of ps){const img=el("img");thumbnail(img,p);media.append(img);}
       const total=ps.reduce((sum,p)=>sum+Math.round(p.price*100),0);
       const addPair=el("button",words[lang()].add+" · "+money(total),"cta");addPair.type="button";addPair.dataset.pair=key;
       addPair.addEventListener("click",async()=>{if(busy)return;addPair.disabled=true;try{if(await mutate(d=>addOrderGroup(d,ps.map(p=>({id:p.id,quantity:1})),1,ids))){announce("added");animateCart();}}finally{addPair.disabled=false;}});
@@ -93,7 +115,7 @@ export function createFluidUI({getLanguage, telegram}) {
     chips.replaceChildren();
     for(const c of [{id:"all",name:{[lang()]:t("all")}},...categories]){
       const b=el("button",name(c),"fluid-chip");b.type="button";b.dataset.category=c.id;b.setAttribute("aria-pressed",String(c.id===category));
-      b.addEventListener("click",()=>{category=c.id;limit=12;renderMenu();chips.querySelector('[data-category="'+c.id+'"]')?.focus({preventScroll:true});});
+      b.addEventListener("click",()=>{category=c.id;search.value="";limit=12;renderMenu();chips.querySelector('[data-category="'+c.id+'"]')?.focus({preventScroll:true});});
       chips.append(b);
     }
   }
@@ -102,15 +124,15 @@ export function createFluidUI({getLanguage, telegram}) {
     const result=filterProducts(category,search.value,lang());grid.replaceChildren();
     for(const p of result.slice(0,limit)){
       const b=el("button",undefined,"fluid-card");b.type="button";b.dataset.product=p.id;
-      const img=el("img");img.src="../"+p.image;img.alt="";img.width=240;img.height=180;img.loading="lazy";img.decoding="async";
-      img.addEventListener("error",()=>{img.hidden=true;},{once:true});
+      const img=el("img");thumbnail(img,p);
+
       b.append(img,el("strong",name(p)),el("span",money(Math.round(p.price*100))));
       b.addEventListener("click",()=>open(p,b));grid.append(b);
     }
     if(!result.length)grid.append(el("p",t("empty")));
     $("fluid-more").hidden=result.length<=limit;
   }
-  search.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{limit=12;renderMenu();},90);});
+  search.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(search.value.trim())category="all";limit=12;renderMenu();},90);});
   $("fluid-more").addEventListener("click",()=>{limit+=12;renderMenu();});
   function renderSheet(reset=false){
     if(!selected)return;
@@ -155,16 +177,25 @@ export function createFluidUI({getLanguage, telegram}) {
   add.addEventListener("click",async()=>{
     if(!selected||busy||add.disabled)return;
     const item={id:selected.id,quantity:1,...(selected.variants?.length?{variant:variant.value}:{})};
-    if(await mutate(d=>addOrderGroup(d,[item],quantity,ids))){announce("added");sheet.close();animateCart();}
+    const pair=promoPairProducts(pairIndex,selected.id);
+    const items=pair ? pair.map(p=>({id:p.id,quantity:1})) : [item];
+    if(await mutate(d=>addOrderGroup(d,items,quantity,ids))){announce("added");sheet.close();animateCart();}
   });
   function renderCart(){
     const conflict=getOrderStorageState().legacyConflict;
     cart.replaceChildren();let count=0,total=0;
+    let priced;
     if(draft?.groups?.length&&!conflict){
+      try{priced=quoteOrderTicket(draft,lang());}catch{total=null;}
+      let line=0;
       for(const group of draft.groups){
         const row=el("div",undefined,"fluid-cart-row");
         const label=group.items.map(i=>{const p=index.get(i.id);const v=p?.variants?.find(v=>v.id===i.variant);return name(p)+(v?" · "+name(v):"")+(i.quantity>1?" × "+i.quantity:"");}).join(" + ");
-        row.append(el("strong",label));
+        const text=el("div",undefined,"cart-description");
+        text.append(el("strong",label));
+        if(priced) text.append(el("span",money(priced.groups[line].lineTotalMinor)));
+        line++;
+        row.append(text);
         const controls=el("div",undefined,"fluid-stepper");
         for(const [delta,mark] of [[-1,"−"],[1,"+"]]){
           const b=el("button",mark);b.type="button";b.disabled=busy;b.setAttribute("aria-label",mark+" "+label);
@@ -174,8 +205,9 @@ export function createFluidUI({getLanguage, telegram}) {
         row.append(controls);cart.append(row);
         count+=group.items.reduce((n,i)=>n+i.quantity*group.quantity,0);
       }
-      try{total=quoteOrderTicket(draft,lang()).totalMinor;}catch{total=null;}
+      total=priced?.totalMinor??null;
     }else cart.append(el("p",conflict?t("error"):t("cartEmpty")));
+    checkout.updateCart(priced ? draft : null);
     lastCount=count;$("fluid-count").textContent=String(count);
     $("fluid-short-total").textContent=total===null?"":money(total);
     $("fluid-cart-total").textContent=count&&total!==null?t("total")+": "+money(total):"";

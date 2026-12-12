@@ -26,7 +26,7 @@ function start() {
   const renderAuth = () => { authStatus.textContent = statusCopy[language][authState]; authButton.hidden = !embedded || !tg.initData || authState === 1; authButton.disabled = pending; checkout?.render(); };
   checkout = createCheckout({ getLanguage: () => language, isAuthenticated: () => authState === 1,
     onAuthExpired: () => { authState = 2; renderAuth(); } });
-  const fluid = createFluidUI({ getLanguage: () => language, telegram: embedded ? tg : null });
+  const fluid = createFluidUI({ getLanguage: () => language, telegram: embedded ? tg : null, checkout });
   const theme = () => { document.documentElement.dataset.theme = embedded && tg.colorScheme === "dark" ? "dark" : "light"; };
   function render() {
     document.documentElement.lang = language;
@@ -40,6 +40,11 @@ function start() {
   for (const button of document.querySelectorAll("[data-lang]")) button.addEventListener("click", () => {
     language = chooseLanguage(button.dataset.lang, null, null);
     safe(() => localStorage.setItem("robys-language", language));
+    safe(() => {
+      const url = new URL(location.href);
+      url.searchParams.set("lang", language);
+      history.replaceState(history.state, "", url);
+    });
     render();
   });
   authButton.addEventListener("click", async () => {
