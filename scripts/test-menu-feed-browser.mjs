@@ -2059,7 +2059,7 @@ try {
     const tart = catalog.find(product => product.id === "desserts:almond-tart");
     assert.ok(tart);
     await decodeLazyProductPhoto(page, recoveredTart.locator(".full-menu-item-media img"), tart.image);
-    assert.equal(await recoveredTart.locator(".dessert-story-open").count(), 0);
+    await recoveredTart.locator(".dessert-story-open").waitFor();
     await recoveredTart.locator(".full-menu-item-media").click();
     await page.locator("#menu-product-dialog[open]").waitFor();
     assert.match(await page.locator("#menu-product-title").textContent(), /Almond Tart/);

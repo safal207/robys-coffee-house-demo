@@ -842,7 +842,12 @@
         "src/products/stories/chocolate-cake/02.jpg",
         "src/products/stories/chocolate-cake/03-en.jpg",
         "src/products/stories/chocolate-cake/03-ru.jpg",
-        "src/products/stories/chocolate-cake/03-tr.jpg"
+        "src/products/stories/chocolate-cake/03-tr.jpg",
+        "src/products/stories/almond-tart/01.jpg",
+        "src/products/stories/almond-tart/02.jpg",
+        "src/products/stories/almond-tart/03-en.jpg",
+        "src/products/stories/almond-tart/03-ru.jpg",
+        "src/products/stories/almond-tart/03-tr.jpg"
       ],
       "dependsOn": [
         "menu-feed",

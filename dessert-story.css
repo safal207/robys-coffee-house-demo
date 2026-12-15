@@ -54,3 +54,10 @@
 .dessert-story-share-fallback{display:grid;gap:6px;min-width:0}
 .dessert-story-share-fallback input{width:100%;min-width:0;box-sizing:border-box;font:14px Arial,sans-serif;padding:8px;color:#241c1b;background:#fff;border-radius:6px;border:0}
 .dessert-story-share-status:empty{display:none}
+
+/* Almond tart uses the same controls; the square photos keep their full composition. */
+.feed-card[data-product-id="desserts:almond-tart"] .feed-photo{position:relative}
+.feed-card[data-product-id="desserts:almond-tart"] .feed-photo>.feed-photo-tag,.feed-card[data-product-id="desserts:almond-tart"] .feed-photo>.feed-photo-views,.feed-card[data-product-id="desserts:almond-tart"] .feed-photo>.feed-photo-prev,.feed-card[data-product-id="desserts:almond-tart"] .feed-photo>.feed-photo-next{z-index:2}
+.feed-card[data-product-id="desserts:almond-tart"] .feed-photo>.feed-social{z-index:3}
+.full-menu-item--product[data-product-id="desserts:almond-tart"]{position:relative}
+.dessert-story-modal[data-story-product="desserts:almond-tart"] .dessert-story-image{aspect-ratio:1}

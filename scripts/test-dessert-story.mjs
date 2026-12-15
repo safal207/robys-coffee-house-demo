@@ -18,7 +18,7 @@ test("lazy loader requires intersection, disconnects and preserves strict CSP", 
   assert.match(loader,/catch\s*\{/,"constructor failures must be contained");
   assert.ok(!loader.includes("innerHTML") && !loader.includes("localStorage"),"no CSP-unsafe HTML or order state");
 });
-test("feature is scoped to the existing Chocolate Cake product and three localizations", () => {
+test("shared enhancement keeps the existing Chocolate Cake behavior and three localizations", () => {
   const source=read("src/dessert-story.js");
   assert.match(source,/desserts:chocolate-cake/);
   for (const value of ["tr:","en:","ru:","İster misin?","Want some?","Хочешь?"]) assert.ok(source.includes(value),"missing "+value);
@@ -32,8 +32,8 @@ test("feature is scoped to the existing Chocolate Cake product and three localiz
   assert.ok(source.includes("row.append(button)"),"story action must stay out of product copy and price flow");
   assert.ok(source.includes('button.setAttribute("aria-label",copy().open)'),"floating story icon has localized accessible name");
   const storyCss=read("dessert-story.css");
-  assert.ok(storyCss.includes('.full-menu-item--product[data-product-id="desserts:chocolate-cake"]{position:relative}'),"only cake card acts as story anchor");
-  assert.ok(storyCss.includes('.feed-card[data-product-id="desserts:chocolate-cake"] .feed-photo{position:relative}'),"only cake feed photo gets new positioning");
+  assert.ok(storyCss.includes('.full-menu-item--product[data-product-id="desserts:chocolate-cake"]{position:relative}'),"chocolate keeps its positioned story anchor");
+  assert.ok(storyCss.includes('.feed-card[data-product-id="desserts:chocolate-cake"] .feed-photo{position:relative}'),"chocolate keeps its positioned feed photo");
   assert.ok(!storyCss.includes(".full-menu-item--product{position:relative}")&&!storyCss.includes(".feed-photo {position:relative}"),"lazy story cannot restyle unrelated cards");
   assert.ok(read("dessert-story.css").includes(".dessert-story-open{position:absolute"),"story trigger must not increase card height");
   assert.ok(source.includes('backdrop.loading="lazy"'),"blurred backdrop must not load offscreen eagerly");
@@ -44,8 +44,9 @@ test("feature is scoped to the existing Chocolate Cake product and three localiz
   assert.ok(source.includes('modal.setAttribute("aria-labelledby",heading.id)'),"modal must have an accessible name");
   assert.ok(source.includes('layer.setAttribute("aria-label",copy().title+" · "+copy().hint)'),"feed accessible name must update on language switch");
 });
-test("all five story photographs exist, fit the mobile budget and have JPEG signatures", () => {
-  const base="src/products/stories/chocolate-cake/";
+test("both three-frame stories have five localized assets within the JPEG budget", () => {
+  for(const product of ["chocolate-cake","almond-tart"]){
+  const base="src/products/stories/"+product+"/";
   for (const name of ["01.jpg","02.jpg","03-ru.jpg","03-tr.jpg","03-en.jpg"]) {
     const pathname=base+name;
     const bytes=readFileSync(new URL("../"+pathname,import.meta.url));
@@ -53,5 +54,6 @@ test("all five story photographs exist, fit the mobile budget and have JPEG sign
     assert.equal(bytes[0],0xff);assert.equal(bytes[1],0xd8);
     assert.equal(bytes[bytes.length-2],0xff);assert.equal(bytes[bytes.length-1],0xd9);
     assert.ok(statSync(new URL("../"+pathname,import.meta.url)).isFile());
+  }
   }
 });

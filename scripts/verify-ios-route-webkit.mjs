@@ -108,7 +108,7 @@ async function verifyPage(pathname) {
       "menu may load only the reviewed bundle and the optional on-visible story CSS");
     const chocolateCake = page.locator('.full-menu-item[data-product-id="desserts:chocolate-cake"]');
     await chocolateCake.scrollIntoViewIfNeeded();
-    await page.locator('.dessert-story-open').waitFor({state:"visible",timeout:12000});
+    await page.locator('.full-menu-item[data-product-id="desserts:chocolate-cake"] .dessert-story-open').waitFor({state:"visible",timeout:12000});
     assert.deepEqual(await page.locator('link[rel="stylesheet"]').evaluateAll(
       links => links.map(link => link.getAttribute("href"))
     ), [menuStylesUrl, storyStylesUrl],
