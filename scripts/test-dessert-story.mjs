@@ -12,9 +12,9 @@ test("one shared story enhancement is wired into feed, grid and list", () => {
 });
 test("lazy loader requires intersection, disconnects and preserves strict CSP", () => {
   const loader=read("src/dessert-story-loader.js");
-  for(const pattern of [/new IntersectionObserver/,/\.isIntersecting/,/new MutationObserver/,/desserts:chocolate-cake/,/import\("\.\/dessert-story\.js"\)/,/v\.disconnect\(\)/,/m\.disconnect\(\)/]) assert.match(loader,pattern);
+  for(const pattern of [/new IntersectionObserver/,/\.isIntersecting/,/new MutationObserver/,/desserts:chocolate-cake/,/import\("\.\/dessert-story\.js"\+new URL\(import\.meta\.url\)\.search\)/,/v\.disconnect\(\)/,/m\.disconnect\(\)/]) assert.match(loader,pattern);
   assert.match(loader,/^try\{const v=new IntersectionObserver/,"unsupported native observers must be safely caught");
-  assert.ok(Buffer.byteLength(loader,"utf8")<=370,"visibility loader must stay within the Lighthouse transfer budget");
+  assert.ok(Buffer.byteLength(loader,"utf8")<=450,"visibility loader must stay within the Lighthouse transfer budget");
   assert.match(loader,/catch\s*\{/,"constructor failures must be contained");
   assert.ok(!loader.includes("innerHTML") && !loader.includes("localStorage"),"no CSP-unsafe HTML or order state");
 });

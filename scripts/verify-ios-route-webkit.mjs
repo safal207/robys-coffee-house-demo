@@ -101,7 +101,10 @@ async function verifyPage(pathname) {
     const loadedStylesheetHrefs = await page.locator('link[rel="stylesheet"]').evaluateAll(
       links => links.map(link => link.getAttribute("href"))
     );
-    const storyStylesUrl = new URL("dessert-story.css", localUrl).href;
+    const storyLoaderUrl = await page.locator('script[src^="src/dessert-story-loader.js?v="]').getAttribute("src");
+    const storyRevision = new URL(storyLoaderUrl, localUrl).search;
+    assert.match(storyRevision, /^\?v=[0-9a-f]{12}$/, "story revision must be content-addressed");
+    const storyStylesUrl = new URL("dessert-story.css" + storyRevision, localUrl).href;
     const initialStyles = loadedStylesheetHrefs.includes(storyStylesUrl)
       ? [menuStylesUrl, storyStylesUrl] : [menuStylesUrl];
     assert.deepEqual(loadedStylesheetHrefs, initialStyles,

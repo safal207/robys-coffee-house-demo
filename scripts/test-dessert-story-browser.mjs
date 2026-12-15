@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 const root = process.cwd();
 const mime = { ".css":"text/css", ".js":"text/javascript", ".jpg":"image/jpeg", ".html":"text/html" };
 const fixture = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/_dessert_qa.css"></head><body><div class="feed-languages"><button data-lang="tr" aria-pressed="true">TR</button><button data-lang="en" aria-pressed="false">EN</button><button data-lang="ru" aria-pressed="false">RU</button></div><main id="feed"><article class="feed-card" data-product-id="desserts:chocolate-cake"><div class="feed-photo"><img src="/src/products/stories/chocolate-cake/01.jpg" alt="original"></div></article></main><div id="menu-root"><article class="full-menu-item full-menu-item--product" data-product-id="desserts:chocolate-cake"><button class="full-menu-item-media" type="button"><img src="/src/products/stories/chocolate-cake/01.jpg"></button><div class="full-menu-item-details"><span>Çikolatalı Pasta</span></div></article><article class="full-menu-item full-menu-item--product" data-product-id="desserts:brownie"><div class="full-menu-item-details"></div></article></div><script type="module" src="/src/dessert-story-loader.js"></script></body></html>';
-const qaCss = 'body{font:16px system-ui;margin:20px;background:#faf4ec}.feed-photo{position:relative;width:min(390px,90vw);height:min(390px,90vw);overflow:hidden}.feed-photo>img{width:100%;height:100%;object-fit:cover}.feed-languages{display:flex;gap:6px;margin-bottom:16px} .full-menu-item{margin:12px 0}.full-menu-item--product{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;padding:8px;max-width:300px}.full-menu-item-media{width:88px;height:88px;padding:0;border:0}.full-menu-item-media img{width:100%;height:100%;object-fit:cover}.full-menu-item-details{min-width:0}.menu-photo-grid .full-menu-item--product{display:flex;flex-direction:column;width:188px}.menu-photo-grid .full-menu-item-media{width:100%;height:auto;aspect-ratio:1}.menu-photo-grid .full-menu-item-details{width:100%;box-sizing:border-box;padding:12px}.story-test-spacer{height:1800px}';
+const qaCss = 'body{font:16px system-ui;margin:20px;background:#faf4ec}.feed-photo{position:relative;width:min(390px,90vw);overflow:hidden}.feed-photo>img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}.feed-languages{display:flex;gap:6px;margin-bottom:16px} .full-menu-item{margin:12px 0}.full-menu-item--product{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;padding:8px;max-width:300px}.full-menu-item-media{width:88px;height:88px;padding:0;border:0}.full-menu-item-media img{width:100%;height:100%;object-fit:cover}.full-menu-item-details{min-width:0}.menu-photo-grid .full-menu-item--product{display:flex;flex-direction:column;width:188px}.menu-photo-grid .full-menu-item-media{width:100%;height:auto;aspect-ratio:1}.menu-photo-grid .full-menu-item-details{width:100%;box-sizing:border-box;padding:12px}.story-test-spacer{height:1800px}';
 const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; require-trusted-types-for 'script'; trusted-types robys-pwa";
 const server = createServer((request,response) => {
   try {
@@ -53,8 +53,8 @@ try {
     const card=lazyPage.locator(mode==="feed"?".feed-card[data-product-id='desserts:chocolate-cake']":".full-menu-item[data-product-id='desserts:chocolate-cake']");
     await card.scrollIntoViewIfNeeded();
     await lazyPage.locator(mode==="feed"?".dessert-story-feed":".dessert-story-open").waitFor({timeout:12000});
-    assert.equal(heavyRequests.filter(url=>url.endsWith("/dessert-story.js")).length,1,mode+": load controller once");
-    assert.equal(heavyRequests.filter(url=>url.endsWith("/dessert-story.css")).length,1,mode+": load stylesheet only after visibility");
+    assert.equal(heavyRequests.filter(url=>new URL(url).pathname.endsWith("/dessert-story.js")).length,1,mode+": load controller once");
+    assert.equal(heavyRequests.filter(url=>new URL(url).pathname.endsWith("/dessert-story.css")).length,1,mode+": load stylesheet only after visibility");
     if(mode!=="feed"){
       const trigger=lazyPage.locator(".dessert-story-open");
       assert.ok((await trigger.getAttribute("aria-label"))?.length>0,mode+": accessible name");
@@ -88,6 +88,16 @@ try {
   assert.match(await photo.getAttribute("src"),/01\.jpg$/);
   const box=await slide.boundingBox();
   assert.ok(box && box.width>100,"Feed story must be visible");
+  assert.ok(Math.abs(box.height/box.width-648/480)<.01,"portrait frame fills story without cropping");
+  const x=box.x+box.width*.7,y=box.y+box.height*.45;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x-22,y,{steps:4});
+  assert.ok((await photo.evaluate(img=>new DOMMatrix(getComputedStyle(img).transform).m41))<-15,"photo follows drag before release");
+  assert.equal(await slide.locator(".dessert-story-preview").isVisible(),true,"next frame is already in the viewport during drag");
+  await page.mouse.up();
+  await slide.locator(".dessert-story-preview").waitFor({state:"hidden"});
+  assert.match(await photo.getAttribute("src"),/01\.jpg$/,"short drag snaps back");
   await page.mouse.move(box.x+box.width*.7,box.y+box.height*.55);
   await page.mouse.down();
   await page.mouse.move(box.x+box.width*.2,box.y+box.height*.55,{steps:6});
@@ -141,7 +151,7 @@ try {
   assert.equal(await dialog.getAttribute("aria-labelledby"),"dessert-story-title");
   assert.equal(await page.locator("#dessert-story-title").textContent(),"Chocolate Cake");
   await page.keyboard.press("ArrowLeft");await page.keyboard.press("ArrowLeft");
-  assert.match(await dialog.locator("img").getAttribute("src"),/03-en\.jpg$/);
+  assert.match(await dialog.locator(".dessert-story-image > img:not(.dessert-story-preview)").getAttribute("src"),/03-en\.jpg$/);
   mkdirSync(".artifacts/dessert-story",{recursive:true});
   await page.screenshot({path:".artifacts/dessert-story/story-modal-390.png"});
   await page.keyboard.press("Escape");
@@ -158,9 +168,16 @@ try {
     if(mode!=="feed") await page.locator('.full-menu-item[data-product-id="desserts:almond-tart"] .dessert-story-open').click();
     await layer.waitFor();
     assert.equal(await layer.locator(".dessert-story-dots i").count(),3);
-    const img=layer.locator(mode==="feed"?".dessert-story-frame":".dessert-story-image img");
+    const img=layer.locator(mode==="feed"?".dessert-story-frame":".dessert-story-image img:not(.dessert-story-preview)");
     const steps=mode==="feed"?layer.locator(".dessert-story-forward"):layer.locator(".dessert-story-next");
-    await steps.click();
+    const stage = mode==="feed"?layer:layer.locator(".dessert-story-image");
+    const b = await stage.boundingBox();
+    assert.ok(b && Math.abs(b.width-b.height)<1, "preserve square almond art");
+    const x=b.x+b.width*.68,y=b.y+b.height*.42;
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-100,y,{steps:5});
+    assert.ok(await img.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m41)<-90,"almond frame follows the pointer");
+    await page.mouse.up();
+    await page.waitForFunction(()=>[...document.querySelectorAll(".dessert-story-frame, #dessert-story-modal[open] .dessert-story-image img:not(.dessert-story-preview)")].some(el=>el.src.endsWith("/almond-tart/02.jpg")));
     assert.match(await img.getAttribute("src"),/almond-tart\/02\.jpg$/);
     await steps.click();
     for(const [lang,alt] of [["tr","İster misin?"],["en","Want some?"],["ru","Хочешь?"]]){

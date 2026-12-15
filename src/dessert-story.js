@@ -111,28 +111,104 @@ const dots = () => {
   return node;
 };
 function controller(img, progress, afterChange=()=>{}, currentProduct=()=>modalProduct) {
-  let index=0, origin=null;
-  function show(next,via) {
+  const stage=img.parentElement, preview=document.createElement("img");
+  preview.className="dessert-story-preview";
+  preview.alt="";preview.setAttribute("aria-hidden","true");preview.draggable=false;preview.hidden=true;
+  img.after(preview);
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+  const preloaded=new Map();
+  let index=0, origin=null, motion=[], motionId=0, settling=false;
+  const transform=x=>`translate3d(${x}px,0,0)`;
+  function clearMotion(){
+    motionId++;settling=false;
+    motion.forEach(a=>a.cancel());motion=[];preview.hidden=true;
+  }
+  function warm(src){
+    if(preloaded.has(src))return;
+    const asset=new Image();asset.decoding="async";asset.src=src;preloaded.set(src,asset);
+  }
+  function position(current,adjacent){
+    [[img,current],[preview,adjacent]].forEach(([node,x],i)=>{
+      const frames=[{transform:transform(x)},{transform:transform(x)}];
+      if(motion[i])motion[i].effect.setKeyframes(frames);
+      else{
+        const a=node.animate(frames,{duration:1,fill:"both"});
+        a.pause();a.currentTime=0;motion[i]=a;
+      }
+    });
+  }
+  function show(next,via,preserveMotion=false) {
+    if(!preserveMotion)clearMotion();
     const previous=index;
     index=Math.max(0,Math.min(2,next));
-    const lang=language();
+    const lang=language(), sources=paths(lang,currentProduct());
     img.alt=storyCopy(currentProduct(),lang).alt[index];
-    img.src=paths(lang,currentProduct())[index];
+    img.src=sources[index];
+    if(index>0)warm(sources[index-1]);
+    if(index<2)warm(sources[index+1]);
     progress.querySelectorAll("i").forEach((item,n) => item.classList.toggle("active",n===index));
     afterChange(index,previous,via);
     return index;
   }
   const start = event => {
-    if(event.isPrimary===false || (event.pointerType==="mouse" && event.button!==0) || event.target.closest("button,a")) return;
-    origin={id:event.pointerId,x:event.clientX,y:event.clientY};
+    if(settling || origin || event.isPrimary===false || (event.pointerType==="mouse" && event.button!==0) || event.target.closest("button,a")) return;
+    origin={id:event.pointerId,x:event.clientX,y:event.clientY,width:stage.clientWidth,axis:null,offset:0};
   };
+  const move = event => {
+    const g=origin;
+    if(!g||g.id!==event.pointerId)return;
+    const dx=event.clientX-g.x,dy=event.clientY-g.y;
+    if(!g.axis&&Math.hypot(dx,dy)>=9){
+      g.axis=Math.abs(dx)>Math.abs(dy)*1.25?"x":"y";
+      if(g.axis==="x")stage.setPointerCapture?.(g.id);
+    }
+    if(g.axis!=="x")return;
+    const direction=dx<0?1:-1, next=index+direction, valid=next>=0&&next<=2;
+    g.offset=Math.sign(dx)*Math.min(g.width,Math.abs(dx)*(valid?1:.18));
+    g.direction=direction;g.valid=valid;
+    if(reduced.matches||!img.animate)return;
+    if(valid){
+      const src=paths(language(),currentProduct())[next];
+      if(preview.src!==src)preview.src=src;
+      preview.hidden=false;
+    }else preview.hidden=true;
+    position(g.offset,g.offset+direction*g.width);
+  };
+  function settle(g,commit){
+    if(g.axis!=="x"||!motion.length||reduced.matches){
+      clearMotion();if(commit)show(index+g.direction,"swipe");return;
+    }
+    settling=true;
+    const token=++motionId, direction=g.direction, width=g.width, to=commit?-direction*width:0;
+    motion.forEach(a=>a.cancel());
+    motion=[[img,g.offset,to],[preview,g.offset+direction*width,to+direction*width]].map(([node,from,end])=>
+      node.animate([{transform:transform(from)},{transform:transform(end)}],{duration:commit?210:170,easing:"cubic-bezier(.22,.75,.25,1)",fill:"both"})
+    );
+    motion[0].finished.then(async()=>{
+      if(token!==motionId)return;
+      if(commit){
+        show(index+direction,"swipe",true);
+        try{await img.decode()}catch{}
+      }
+      if(token===motionId)clearMotion();
+    }).catch(()=>{});
+  }
   const end = event => {
-    if(!origin || origin.id!==event.pointerId) return;
-    const dx=event.clientX-origin.x,dy=event.clientY-origin.y;
+    const g=origin;
+    if(!g || g.id!==event.pointerId) return;
+    if(g.axis==="x")move(event);
     origin=null;
-    if(Math.abs(dx)>=36 && Math.abs(dx)>1.25*Math.abs(dy)) show(index+(dx<0?1:-1),"swipe");
+    const dx=event.clientX-g.x,dy=event.clientY-g.y;
+    if(!g.axis && Math.abs(dx)>=36 && Math.abs(dx)>1.25*Math.abs(dy)){
+      show(index+(dx<0?1:-1),"swipe");return;
+    }
+    settle(g,g.axis==="x"&&g.valid&&Math.abs(dx)>=Math.max(36,g.width*.13));
   };
-  return { show, start, end, cancel:()=>{origin=null}, get index(){return index} };
+  const cancel=event=>{
+    if(!origin || (event&&event.pointerId!==origin.id))return;
+    const g=origin;origin=null;settle(g,false);
+  };
+  return {show,start,move,end,cancel,get index(){return index}};
 }
 // Modal is shared between cards/grid and list. No nested buttons and no ordering side effects.
 const modal=document.createElement("dialog");
@@ -230,8 +306,10 @@ const modalSlide=controller($("img",stage),modalProgress,(i,previous,via)=>{
   }
 });
 stage.addEventListener("pointerdown",modalSlide.start);
+stage.addEventListener("pointermove",modalSlide.move);
 stage.addEventListener("pointerup",modalSlide.end);
 stage.addEventListener("pointercancel",modalSlide.cancel);
+stage.addEventListener("lostpointercapture",modalSlide.cancel);
 function localizeModal(){
   const words=copy();
   $(".dessert-story-top strong",modal).textContent=words.title;
@@ -298,7 +376,7 @@ function injectFeed(card){
     requestAnimationFrame(()=>{
       if(purchase.hidden||!purchase.isConnected||!visible())return;
       const b=cta.getBoundingClientRect(),cart=$("#menu-cart-trigger"),bottom=Math.min(innerHeight,cart?.getBoundingClientRect().top||innerHeight);
-      if(b.bottom+8>bottom)window.scrollBy({top:b.bottom+8-bottom,behavior:"instant"});
+      if(b.bottom+8>bottom)window.scrollBy({top:b.bottom+8-bottom,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
     });
   }
   const slider=controller(image,progress,(i,previous,via)=>{
@@ -322,8 +400,10 @@ function injectFeed(card){
   });
   $(".feed-share",card)?.addEventListener("click",()=>{if(isChocolate&&slider.index===2)count("story_share","feed");});
   layer.addEventListener("pointerdown",slider.start);
+  layer.addEventListener("pointermove",slider.move);
   layer.addEventListener("pointerup",slider.end);
   layer.addEventListener("pointercancel",slider.cancel);
+  layer.addEventListener("lostpointercapture",slider.cancel);
   layer.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")slider.show(slider.index+1,"keyboard");else if(e.key==="ArrowRight")slider.show(slider.index-1,"keyboard");});
   layer.addEventListener("dblclick",()=>$(".feed-photo > img",card)?.dispatchEvent(new MouseEvent("dblclick",{bubbles:true})));
   next.addEventListener("click",e=>{e.stopPropagation();slider.show(slider.index+1,"button");});
@@ -372,7 +452,9 @@ document.addEventListener("click",e=>{
 // Keep original menu photography intact if the extra CSS cannot be fetched.
 const loadStyles=document.createElement("link");
 loadStyles.rel="stylesheet";
-loadStyles.href=new URL("../dessert-story.css",import.meta.url).href;
+const stylesheetUrl=new URL("../dessert-story.css",import.meta.url);
+stylesheetUrl.search=new URL(import.meta.url).search;
+loadStyles.href=stylesheetUrl.href;
 loadStyles.addEventListener("load",()=>{
   for(const root of [$("#feed"),$("#menu-root")].filter(Boolean)) observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["data-cart-quantity"]});
   scan();
