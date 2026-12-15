@@ -509,12 +509,19 @@ menuHtml = menuHtml.replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/g, () => {
 menuHtml = menuHtml.replace(/^[\t ]+$/gm, "");
 menuHtml = synchronizeModuleScript(menuHtml, "menu-product-reveal.js", menuProductRevealRevision);
 menuHtml = synchronizeModuleScript(menuHtml, "menu-app.js", menuAppRevision);
+const dessertStoryRevision = createHash("sha256").update([
+  "src/dessert-story-loader.js", "src/dessert-story.js", "dessert-story.css",
+  ...["chocolate-cake", "almond-tart"].flatMap(product =>
+    ["01", "02", "03-tr", "03-en", "03-ru"].map(frame => `src/products/stories/${product}/${frame}.jpg`))
+].map(revisionFor).join(":")).digest("hex").slice(0,12);
+menuHtml = synchronizeModuleScript(menuHtml, "src/dessert-story-loader.js", dessertStoryRevision);
 menuHtml = synchronizeModuleScript(menuHtml, "pairing-posters.js", pairingPostersRevision);
 menuHtml = synchronizeMenuPreloads(menuHtml, [["menu-catalog.js", menuCatalogRevision], ["menu-app.js", menuAppRevision]], ["menu-feed.css", menuFeedCssRevision]);
 writeFileSync("menu.html", menuHtml);
 
 let feedHtml = readFileSync("menu-feed.html", "utf8");
 feedHtml = synchronizeModuleScript(feedHtml, "menu-feed.js", menuFeedRevision);
+feedHtml = synchronizeModuleScript(feedHtml, "src/dessert-story-loader.js", dessertStoryRevision);
 feedHtml = synchronizeModuleScript(feedHtml, "menu-view-mode.js", menuViewModeRevision);
 feedHtml = synchronizeStylesheet(feedHtml, "menu-feed.css", menuFeedCssRevision);
 feedHtml = synchronizeStylesheet(feedHtml, MENU_STYLESHEET_FILE, menuStylesRevision);

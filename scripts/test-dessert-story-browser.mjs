@@ -18,6 +18,7 @@ const server = createServer((request,response) => {
       response.writeHead(200,{"content-type":css?"text/css":"text/html","content-security-policy":csp,"cache-control":"no-store"});
       let html=fixture;
       const mode=url.searchParams.get("mode");
+      if(url.searchParams.get("sweet")==="almond") html=html.replaceAll("chocolate-cake","almond-tart").replaceAll("Çikolatalı Pasta","Bademli Turta");
       if(mode==="list"||mode==="grid"){
         html=html.replace(/<main id="feed">[\s\S]*?<\/main>/,'<main id="feed"></main>');
         if(mode==="grid")html=html.replace("<body>","<body class=\"menu-photo-grid\">");
@@ -160,6 +161,39 @@ try {
   assert.deepEqual(errors,[],errors.join(" | "));
   mkdirSync(".artifacts/dessert-story",{recursive:true});
   await page.screenshot({path:".artifacts/dessert-story/qa-390.png"});
+  // Same approved photos and copy on the almond SKU, still one overlay per card.
+  for(const mode of ["feed","grid","list"]){
+    await page.goto("http://127.0.0.1:"+server.address().port+"/_dessert_qa.html?sweet=almond&mode="+mode);
+    const layer=page.locator(mode==="feed"?".dessert-story-feed":"#dessert-story-modal[open]");
+    if(mode!=="feed") await page.locator('.full-menu-item[data-product-id="desserts:almond-tart"] .dessert-story-open').click();
+    await layer.waitFor();
+    assert.equal(await layer.locator(".dessert-story-dots i").count(),3);
+    const img=layer.locator(mode==="feed"?".dessert-story-frame":".dessert-story-image img:not(.dessert-story-preview)");
+    const steps=mode==="feed"?layer.locator(".dessert-story-forward"):layer.locator(".dessert-story-next");
+    const stage = mode==="feed"?layer:layer.locator(".dessert-story-image");
+    const b = await stage.boundingBox();
+    assert.ok(b && Math.abs(b.width-b.height)<1, "preserve square almond art");
+    const x=b.x+b.width*.68,y=b.y+b.height*.42;
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-100,y,{steps:5});
+    assert.ok(await img.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m41)<-90,"almond frame follows the pointer");
+    await page.mouse.up();
+    await page.waitForFunction(()=>[...document.querySelectorAll(".dessert-story-frame, #dessert-story-modal[open] .dessert-story-image img:not(.dessert-story-preview)")].some(el=>el.src.endsWith("/almond-tart/02.jpg")));
+    assert.match(await img.getAttribute("src"),/almond-tart\/02\.jpg$/);
+    await steps.click();
+    for(const [lang,alt] of [["tr","İster misin?"],["en","Want some?"],["ru","Хочешь?"]]){
+      await page.evaluate(lang=>{
+        document.querySelectorAll(".feed-languages [data-lang]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===lang)));
+        document.querySelector('.feed-languages [data-lang="'+lang+'"]').click();
+      },lang);
+      await page.waitForFunction(({mode,lang})=>{
+        const img=document.querySelector(mode==="feed"?".dessert-story-frame":"#dessert-story-modal[open] .dessert-story-image img");
+        return img?.src.endsWith("/almond-tart/03-"+lang+".jpg")&&img.complete&&img.naturalWidth===512;
+      },{mode,lang});
+      assert.equal(await img.getAttribute("alt"),alt);
+    }
+    await page.screenshot({path:".artifacts/dessert-story/almond-"+mode+"-390.png"});
+  }
+  assert.deepEqual(errors,[],errors.join(" | "));
   console.log("PASS dessert story browser: pointer swipe, keyboard, tr/ru/en, dialog, focus and CSP");
 } finally {
   await browser?.close();

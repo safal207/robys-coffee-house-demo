@@ -101,14 +101,17 @@ async function verifyPage(pathname) {
     const loadedStylesheetHrefs = await page.locator('link[rel="stylesheet"]').evaluateAll(
       links => links.map(link => link.getAttribute("href"))
     );
-    const storyStylesUrl = new URL("dessert-story.css?v=2", localUrl).href;
+    const storyLoaderUrl = await page.locator('script[src^="src/dessert-story-loader.js?v="]').getAttribute("src");
+    const storyRevision = new URL(storyLoaderUrl, localUrl).search;
+    assert.match(storyRevision, /^\?v=[0-9a-f]{12}$/, "story revision must be content-addressed");
+    const storyStylesUrl = new URL("dessert-story.css" + storyRevision, localUrl).href;
     const initialStyles = loadedStylesheetHrefs.includes(storyStylesUrl)
       ? [menuStylesUrl, storyStylesUrl] : [menuStylesUrl];
     assert.deepEqual(loadedStylesheetHrefs, initialStyles,
       "menu may load only the reviewed bundle and the optional on-visible story CSS");
     const chocolateCake = page.locator('.full-menu-item[data-product-id="desserts:chocolate-cake"]');
     await chocolateCake.scrollIntoViewIfNeeded();
-    await page.locator('.dessert-story-open').waitFor({state:"visible",timeout:12000});
+    await page.locator('.full-menu-item[data-product-id="desserts:chocolate-cake"] .dessert-story-open').waitFor({state:"visible",timeout:12000});
     assert.deepEqual(await page.locator('link[rel="stylesheet"]').evaluateAll(
       links => links.map(link => link.getAttribute("href"))
     ), [menuStylesUrl, storyStylesUrl],
