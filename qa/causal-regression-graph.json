@@ -827,7 +827,7 @@
     },
     {
       "id": "dessert-story",
-      "label": "Isolated Almond Tart experiment and negative guest route coverage; regular product photo preserved",
+      "label": "Chocolate cake story, lazy assets, and regular product fallback",
       "paths": [
         ".github/workflows/dessert-story-contract.yml",
         "dessert-story.css",
@@ -837,7 +837,12 @@
         "src/dessert-story-loader.js",
         "scripts/test-menu-feed-browser.mjs",
         "scripts/verify-ios-route-webkit.mjs",
-        "src/products/menu-v1/desserts--almond-tart.webp"
+        "src/products/menu-v1/desserts--almond-tart.webp",
+        "src/products/stories/chocolate-cake/01.jpg",
+        "src/products/stories/chocolate-cake/02.jpg",
+        "src/products/stories/chocolate-cake/03-en.jpg",
+        "src/products/stories/chocolate-cake/03-ru.jpg",
+        "src/products/stories/chocolate-cake/03-tr.jpg"
       ],
       "dependsOn": [
         "menu-feed",
@@ -2361,7 +2366,7 @@
     },
     {
       "id": "dessert-story-four-frames",
-      "label": "Isolated TR/EN/RU four-frame fixture and story exclusion in the released feed, grid and list",
+      "label": "TR/EN/RU three-frame chocolate story in the guest feed, grid and list",
       "components": [
         "dessert-story"
       ],
