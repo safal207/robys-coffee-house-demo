@@ -390,8 +390,8 @@ try {
           const dialog=page.locator("#dessert-story-modal[open]"); await dialog.waitFor();
           assert.equal(await dialog.locator("#dessert-story-title").textContent(),cake.item.name[language]);
           await dialog.locator(".dessert-story-next").tap(); await dialog.locator(".dessert-story-next").tap();
-          await frameReady(page,"#dessert-story-modal img","/03-"+language+".jpg");
-          assert.equal(await dialog.locator("img").getAttribute("alt"),alt[language]);
+          await frameReady(page,"#dessert-story-modal img:not(.dessert-story-preview)","/03-"+language+".jpg");
+          assert.equal(await dialog.locator("img:not(.dessert-story-preview)").getAttribute("alt"),alt[language]);
           const b=await dialog.boundingBox();
           assert.ok(b && b.x>=-1 && b.y>=-1 && b.x+b.width<=width+1 && b.y+b.height<=845);
           const modalBuy=dialog.locator(".dessert-story-buy");
