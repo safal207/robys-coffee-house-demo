@@ -321,11 +321,11 @@ try {
         assert.equal(await card.locator(".dessert-story-feed-buy").isVisible(),false);
         assert.deepEqual((await storedOrder(page)).lines,[]);
         for (const name of [".feed-like",".feed-share"]) {
-          const control=card.locator(name); await control.scrollIntoViewIfNeeded();
+          const control=card.locator(name); await center(control);
           assert.ok(await control.evaluate(el=>{
             const b=el.getBoundingClientRect();
             return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
-          }),"DES-001: social hit target "+name);
+          }),"DES-001: social hit target "+name+" at "+width+" / "+language);
         }
         await center(story); await touchSwipe(page,story,-85,0);
         await frameReady(page,frameSelector,"/02.jpg");
@@ -339,6 +339,9 @@ try {
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
         await captureScreenshot(page,{path:output+"/dessert-feed-"+width+"-"+language+".png"});
         const like=card.locator(".feed-like"), share=card.locator(".feed-share");
+        // The tall stage can put the controls below the fixed cart dock.
+        // Bring the action into the unobstructed center before dispatching real touch.
+        await center(like);
         assert.equal(await like.getAttribute("aria-pressed"),"false");
         await like.tap(); await card.locator('.feed-like[aria-pressed="true"]').waitFor();
         await like.tap(); await card.locator('.feed-like[aria-pressed="false"]').waitFor();
