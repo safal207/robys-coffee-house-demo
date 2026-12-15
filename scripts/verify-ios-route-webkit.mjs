@@ -101,7 +101,7 @@ async function verifyPage(pathname) {
     const loadedStylesheetHrefs = await page.locator('link[rel="stylesheet"]').evaluateAll(
       links => links.map(link => link.getAttribute("href"))
     );
-    const storyStylesUrl = new URL("dessert-story.css", localUrl).href;
+    const storyStylesUrl = new URL("dessert-story.css?v=2", localUrl).href;
     const initialStyles = loadedStylesheetHrefs.includes(storyStylesUrl)
       ? [menuStylesUrl, storyStylesUrl] : [menuStylesUrl];
     assert.deepEqual(loadedStylesheetHrefs, initialStyles,
